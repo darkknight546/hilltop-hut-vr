@@ -160,7 +160,7 @@ if(depth)m.customDepthMaterial=depth;m.instanceMatrix.setUsage(THREE.DynamicDraw
 function mkSet(items,meshes,minD,maxD,shD){const attr=meshes[0].instanceMatrix;for(const m of meshes)m.instanceMatrix=attr;CSETS.push({items,meshes,attr,minD,maxD,shD})}
 function item(mt,x,y,z,r){return {e:new Float32Array(mt.elements),x,y,z,r}}
 function cullAll(){C.updateMatrixWorld();_pm.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);const cx=HEADW.x,cz=HEADW.z,qf=HQ?1:.7;
-for(const s of CSETS){let n=0;const arr=s.attr.array,lo2=(s.minD*qf)**2,hi2=(s.maxD*qf)**2,sh2=(s.shD*qf)**2;
+for(const s of CSETS){let n=0;const arr=s.attr.array,lo2=(s.minD*qf)**2,hi2=Math.min(s.maxD*qf,150)**2,sh2=(s.shD*qf)**2;
 for(const it of s.items){const dx=it.x-cx,dz=it.z-cz,d2=dx*dx+dz*dz;if(d2>=hi2||d2<lo2)continue;_sp.center.set(it.x,it.y,it.z);_sp.radius=it.r;if(!_fr.intersectsSphere(_sp)&&d2>sh2)continue;arr.set(it.e,n*16);n++}
 for(const m of s.meshes){m.count=n;m.visible=n>0}s.attr.updateRange.offset=0;s.attr.updateRange.count=n*16;s.attr.needsUpdate=true}
 const gd2=(GDU.value+(MOB?26:18))**2;for(const g of GRASS){const dx=g.position.x-cx,dz=g.position.z-cz;g.visible=dx*dx+dz*dz<gd2}}

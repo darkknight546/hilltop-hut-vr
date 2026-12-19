@@ -3,17 +3,17 @@
 const XRS={on:false,session:null,grips:[],src:[null,null],turnArmed:true,visible:true};
 // SIM drives the same code without a headset (used for testing): poses are in tracking space (metres, floor = 0)
 const SIM={on:false,head:{p:[0,1.62,0],q:[0,0,0,1]},hand:[{p:[-.22,1.02,-.28],q:[0,0,0,1],trig:0,grip:0,ax:0,ay:0,a:0,b:0},{p:[.22,1.02,-.28],q:[0,0,0,1],trig:0,grip:0,ax:0,ay:0,a:0,b:0}]};
-const mkH=()=>({p:new V3(0,1,-.3),q:new THREE.Quaternion(),ok:false,trig:0,grip:0,ax:0,ay:0,a:0,b:0,pt:0,pa:0,pb:0});
+const mkH=()=>({p:new V3(0,1,-.3),q:new THREE.Quaternion(),ok:false,trig:0,grip:0,ax:0,ay:0,a:0,b:0,pt:0,pa:0,pb:0,sc:0,psc:0});
 const IN={hp:new V3(0,1.62,0),hq:new THREE.Quaternion(),hand:[mkH(),mkH()]};
 const HEADW=new V3(),HEADQ=new THREE.Quaternion(),HANDW=[new V3(),new V3()],HANDQ=[new THREE.Quaternion(),new THREE.Quaternion()];
 for(let i=0;i<2;i++){const g=R.xr.getControllerGrip(i);RIG.add(g);XRS.grips.push(g);g.addEventListener('connected',e=>{g.userData.src=e.data});g.addEventListener('disconnected',()=>{g.userData.src=null})}
-function readInput(xf){for(const h of IN.hand){h.pt=h.trig;h.pa=h.a;h.pb=h.b}
+function readInput(xf){for(const h of IN.hand){h.pt=h.trig;h.pa=h.a;h.pb=h.b;h.psc=h.sc}
 if(XRS.on&&xf){const pose=xf.getViewerPose(R.xr.getReferenceSpace());if(pose){const t=pose.transform;IN.hp.set(t.position.x,t.position.y,t.position.z);IN.hq.set(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w)}
  for(const h of IN.hand)h.ok=false;
  for(const g of XRS.grips){const s=g.userData.src;if(!s||!s.gripSpace)continue;const i=s.handedness==='left'?0:1,h=IN.hand[i];XRS.src[i]=s;
   if(g.visible){h.p.copy(g.position);h.q.copy(g.quaternion);h.ok=true}
-  const gp=s.gamepad;if(gp){const B=gp.buttons,A=gp.axes;h.trig=B[0]?B[0].value:0;h.grip=B[1]?B[1].value:0;h.ax=A.length>2?A[2]:0;h.ay=A.length>3?A[3]:0;h.a=B[4]&&B[4].pressed?1:0;h.b=B[5]&&B[5].pressed?1:0}}}
-else if(SIM.on){IN.hp.fromArray(SIM.head.p);IN.hq.fromArray(SIM.head.q);for(let i=0;i<2;i++){const s=SIM.hand[i],h=IN.hand[i];h.p.fromArray(s.p);h.q.fromArray(s.q);h.ok=true;h.trig=s.trig;h.grip=s.grip;h.ax=s.ax;h.ay=s.ay;h.a=s.a;h.b=s.b}}
+  const gp=s.gamepad;if(gp){const B=gp.buttons,A=gp.axes;h.trig=B[0]?B[0].value:0;h.grip=B[1]?B[1].value:0;h.ax=A.length>2?A[2]:0;h.ay=A.length>3?A[3]:0;h.a=B[4]&&B[4].pressed?1:0;h.b=B[5]&&B[5].pressed?1:0;h.sc=B[3]&&B[3].pressed?1:0}}}
+else if(SIM.on){IN.hp.fromArray(SIM.head.p);IN.hq.fromArray(SIM.head.q);for(let i=0;i<2;i++){const s=SIM.hand[i],h=IN.hand[i];h.p.fromArray(s.p);h.q.fromArray(s.q);h.ok=true;h.trig=s.trig;h.grip=s.grip;h.ax=s.ax;h.ay=s.ay;h.a=s.a;h.b=s.b;h.sc=s.sc||0}}
 worldPoses()}
 function worldPoses(){RIG.updateMatrixWorld();HEADW.copy(IN.hp).applyMatrix4(RIG.matrixWorld);HEADQ.copy(RIG.quaternion).multiply(IN.hq);
 for(let i=0;i<2;i++){HANDW[i].copy(IN.hand[i].p).applyMatrix4(RIG.matrixWorld);HANDQ[i].copy(RIG.quaternion).multiply(IN.hand[i].q)}}
@@ -25,7 +25,9 @@ const m=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMateria
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 const FNT='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
 // wrist panel on the back of the left wrist (like a watch): health, hut, gold, time, shop buttons you tap with your blade tip
-const WR=panel(512,400,.112,.0875);HANDL.add(WR.m);
+const WR=panel(512,400,.112,.0875);HANDL.add(WR.m);WR.m.visible=false;// placement only: a sharp copy draws in the UI pass
+const WRP=new THREE.Mesh(WR.m.geometry,WR.m.material);WRP.matrixAutoUpdate=false;WRP.renderOrder=20;WRP.frustumCulled=false;SUI.add(WRP);
+function syncUI(){HANDL.updateMatrixWorld(true);WRP.matrix.copy(WR.m.matrixWorld);WRP.matrixWorldNeedsUpdate=true;WRP.visible=HANDL.visible&&started}
 {const wr=new V3(-.031,.0645,.0723),F=new V3(-.139,.4185,.8975).normalize(),n=new V3(-1,0,0);n.addScaledVector(F,-n.dot(F)).normalize();
 const rt=F.clone().negate();rt.addScaledVector(n,-rt.dot(n)).normalize();const up=new V3().crossVectors(n,rt);
 WR.m.position.copy(wr).addScaledVector(F,.012).addScaledVector(n,.042);WR.m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt,up,n))}
@@ -42,17 +44,17 @@ x.fillStyle=wFlash>0&&wFI===j?'#f3c060':j===wHot?(ok?'rgba(224,160,64,.55)':'rgb
 x.textAlign='center';x.fillStyle=ok?'#fff':'rgba(255,255,255,.45)';x.font='600 25px '+FNT;x.fillText(j===1?'Upgrade':lab,b.x+b.w/2,b.y+38);x.font='500 22px '+FNT;x.fillText(j===1?(n?lab+' '+n.cost+'g':'Maxed'):b.c+'g',b.x+b.w/2,b.y+78);x.textAlign='left'});
 WR.tx.needsUpdate=true}
 // message banner that floats in front of you
-const MSG=panel(1024,200,1.3,.254);S.add(MSG.m);let msgT=0;const _mv=new V3();
+const MSG=panel(1024,200,1.3,.254);SUI.add(MSG.m);let msgT=0;const _mv=new V3();
 function showMsg(t){const x=MSG.cx;x.clearRect(0,0,1024,200);x.font='700 58px '+FNT;const w=Math.min(1000,x.measureText(t).width+80);rr(x,512-w/2,40,w,120,40);x.fillStyle='rgba(10,8,6,.62)';x.fill();
 x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,512,102);MSG.tx.needsUpdate=true;msgT=3.6;placeFront(MSG.m,1.7,-.12,true)}
 function placeFront(m,dist,dy,snap){_mv.set(0,0,-1).applyQuaternion(HEADQ);_mv.y=0;if(_mv.lengthSq()<1e-6)_mv.set(0,0,-1);_mv.normalize();const tx=HEADW.x+_mv.x*dist,tz=HEADW.z+_mv.z*dist,ty=HEADW.y+dy;
 if(snap)m.position.set(tx,ty,tz);else{m.position.x+=(tx-m.position.x)*.04;m.position.y+=(ty-m.position.y)*.04;m.position.z+=(tz-m.position.z)*.04}m.lookAt(HEADW.x,m.position.y,HEADW.z)}
 // start / game-over board
-const BRD=panel(1024,700,1.5,1.025);S.add(BRD.m);
+const BRD=panel(1024,700,1.5,1.025);SUI.add(BRD.m);
 function showBoard(title,lines,foot){const x=BRD.cx;x.clearRect(0,0,1024,700);rr(x,8,8,1008,684,44);x.fillStyle='rgba(16,12,9,.84)';x.fill();x.lineWidth=4;x.strokeStyle='rgba(255,210,150,.4)';x.stroke();
 x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='800 70px '+FNT;x.fillText(title,512,92);x.font='400 37px '+FNT;x.fillStyle='rgba(255,255,255,.88)';lines.forEach((l,i)=>x.fillText(l,512,190+i*62));
 x.fillStyle='#f0b050';x.font='700 44px '+FNT;x.fillText(foot,512,630);BRD.tx.needsUpdate=true;BRD.m.visible=true;placeFront(BRD.m,2.1,-.05,true)}
-const BOARD_START=()=>showBoard('🛖 Hilltop Hut',['Move like Gorilla Tag: push off the ground, walls,','rocks and trees with your hands. Climb the cabin!','Swing your knife for real to fight.','Look at your left wrist: health, hut, gold and shop.','Right stick: snap turn. Left stick up/down: your height.'],'Stand up straight and pull the right trigger');
+const BOARD_START=()=>showBoard('🛖 Hilltop Hut',['Move like Gorilla Tag: push off the ground, walls,','rocks and trees with your hands. Climb the cabin!','Swing your knife for real to fight.','Look at your left wrist: health, hut, gold and shop.','Right stick: turn. Left stick: up/down = height, click = pixel size.'],'Stand up straight and pull the right trigger');
 function showOver(){showBoard('🔥 The hut has fallen',['You survived '+Math.max(0,night-(isN?1:0))+' full night(s)','and defeated '+kills+' creatures.'],'Pull the right trigger to play again')}
 // red flash around your head when hurt
 const DMG=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),new THREE.MeshBasicMaterial({color:0x8a0000,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));DMG.renderOrder=30;DMG.frustumCulled=false;C.add(DMG);
@@ -64,6 +66,7 @@ function playerStep(dt){if(!XRS.on){C.position.copy(IN.hp);C.quaternion.copy(IN.
 const ax=IN.hand[1].ax;if(Math.abs(ax)>.72&&XRS.turnArmed){XRS.turnArmed=false;rigTurn(ax>0?-Math.PI/6:Math.PI/6,HEADW.clone());worldPoses()}else if(Math.abs(ax)<.3)XRS.turnArmed=true;
 // left stick up/down: raise or lower yourself (5 cm steps)
 const ay=IN.hand[0].ay;if(Math.abs(ay)>.72&&HGT.armed&&started){HGT.armed=false;const d=ay>0?.05:-.05;HGT.h=cl(HGT.h-d,.55,1.3);GT.floorOff=cl(GT.floorOff+d,0,1.4);RIG.position.y-=d;worldPoses();try{localStorage.hh_h=HGT.h}catch(e){}showMsg(d>0?'Lower':'Higher')}else if(Math.abs(ay)<.3)HGT.armed=true;
+if(IN.hand[0].sc&&!IN.hand[0].psc){setPx(pxi+1);showMsg('Pixels: '+PXM[pxi].n)}
 const was0=GT.col[0],was1=GT.col[1];
 gtStep(dt,HEADW,HANDW);worldPoses();
 // visible hands sit where the hands stopped against surfaces

@@ -25,13 +25,17 @@ if(MOB){const ch=THREE.ShaderChunk.shadowmap_pars_fragment,ka='float dx0 = - tex
 if(a>0&&b>a)THREE.ShaderChunk.shadowmap_pars_fragment=ch.slice(0,a)+'vec2 tq=shadowCoord.xy*shadowMapSize-.5,fq=fract(tq),bq=(floor(tq)+.5)*texelSize;shadow=mix(mix(texture2DCompare(shadowMap,bq,shadowCoord.z),texture2DCompare(shadowMap,bq+vec2(texelSize.x,0.),shadowCoord.z),fq.x),mix(texture2DCompare(shadowMap,bq+vec2(0.,texelSize.y),shadowCoord.z),texture2DCompare(shadowMap,bq+texelSize,shadowCoord.z),fq.x),fq.y);'+ch.slice(b+kb.length)}
 document.body.prepend(R.domElement);
 // the player rig: tracking space (real room) lives inside RIG; moving RIG moves you through the world
+const SUI=new THREE.Scene();// sharp UI drawn over the pixelated world
 const cv=R.domElement,S=new THREE.Scene(),C=new THREE.PerspectiveCamera(80,innerWidth/innerHeight,.04,900),RIG=new THREE.Group();S.add(RIG);RIG.add(C);
 S.fog=new THREE.FogExp2(0,.0001);
 
 // ================= textures
 const LM=new THREE.LoadingManager(),TL=new THREE.TextureLoader(LM),ANI=Math.min(MOB?4:8,R.capabilities.getMaxAnisotropy());
 let texDone=0,texTot=1,texReady=false;LM.onProgress=(u,l,t)=>{texDone=l;texTot=t};LM.onLoad=()=>{texReady=true};
-function tx(n,srgb,clamp){const t=TL.load('t/'+n);t.wrapS=t.wrapT=clamp?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=ANI;if(srgb)t.encoding=THREE.sRGBEncoding;return t}
+const KEEPTX=['fx.png','moon.jpg','noise.jpg','hskin.jpg'];
+function tx(n,srgb,clamp){const keep=KEEPTX.includes(n),t=TL.load('t/'+n,keep?undefined:tt=>{const im=tt.image,sz=n.includes('_n')||n.includes('_r')?64:128,w=Math.min(sz,im.width),h=Math.min(sz,im.height);
+const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(im,0,0,w,h);tt.image=c;tt.needsUpdate=true});
+t.wrapS=t.wrapT=clamp?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;t.anisotropy=keep?ANI:1;if(!keep)t.magFilter=THREE.NearestFilter;if(srgb)t.encoding=THREE.sRGBEncoding;return t}
 const TX={grass:tx('grass_c.jpg',1),grassN:tx('grass_n.jpg'),dirt:tx('dirt_c.jpg',1),dirtN:tx('dirt_n.jpg'),rock:tx('rock_c.jpg',1),rockN:tx('rock_n.jpg'),
 bark:tx('bark_c.jpg',1),barkN:tx('bark_n.jpg'),log:tx('log_c.jpg',1),logN:tx('log_n.jpg'),logEnd:tx('logend_c.jpg',1,1),wood:tx('wood_c.jpg',1),woodN:tx('wood_n.jpg'),
 thatch:tx('thatch_c.jpg',1),thatchN:tx('thatch_n.jpg'),stone:tx('stone_c.jpg',1),stoneN:tx('stone_n.jpg'),skin:tx('skin_c.jpg',1),
@@ -119,6 +123,7 @@ if(h>0.){vec2 cu=d.xz/(h+.12)*.16+vec2(uTime*.0035,uTime*.0012);
  vec3 cc=amb*(1.1-.5*th)+lit;cc=mix(cc,amb*.55,uRain*.75);c=mix(c,cc,cd*.96);}
 c+=vec3(.55,.6,.8)*uFlash*.35*smoothstep(-.1,.3,h);
 if(h<0.)c=mix(c,uHor*.3,smoothstep(0.,.1,-h));
+c*=1.-.85*uNight;
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <encodings_fragment>
@@ -157,18 +162,18 @@ function atmos(th,rain,flash,insF,px,pz){
 const sd=AT.uSun.value.set(Math.cos(th),Math.sin(th)*.86,.38).normalize();sunE=sd.y;
 const md=AT.uMoon.value.set(-Math.cos(th)*.95,-Math.sin(th)*.8,-.22).normalize();moonE=md.y;
 let li=skyAt(sunE,[_zc,_hc,_sc]);
-const ov=rain*.75;// overcast: grey out the sky, dim the sun
+const gm=Math.max(rain,.5),ov=gm*.8;// overcast: grey out the sky, dim the sun
 const dayL=sst(-.2,.25,sunE);_grey.setRGB(.30,.32,.35).multiplyScalar(.03+.97*dayL);
 _zc.lerp(_grey,ov);_hc.lerp(_grey,ov);
 AT.uZen.value.copy(_zc);AT.uHor.value.copy(_hc);
-const sunVis=sst(-.04,.03,sunE);AT.uSunC.value.copy(_sc).multiplyScalar((.65+li*.3)*sunVis*(1-.85*rain));
+const sunVis=sst(-.04,.03,sunE);AT.uSunC.value.copy(_sc).multiplyScalar((.65+li*.3)*sunVis*(1-.85*gm));
 const moonVis=sst(-.03,.12,moonE)*(1-sst(-.1,.12,sunE));AT.uMoonC.value.setRGB(.55,.62,.82).multiplyScalar(.32*moonVis*(1-.8*rain));
 AT.uNight.value=1-sst(-.16,-.02,sunE);
-SKYU.uRain.value=rain;SKYU.uFlash.value=flash;
+SKYU.uRain.value=gm*.85;SKYU.uFlash.value=flash;
 // fog: denser at night and in rain, pooled low in the valleys
-AT.uFogD.value=lerp(.0105,.0036,dayL)*(1+2.6*rain);AT.uFogK.value=.055;AT.uFogY.value=0;
+AT.uFogD.value=lerp(.06,.026,dayL)*(1+1.2*rain);AT.uFogK.value=.02;AT.uFogY.value=0;
 // key light: sun by day, moon at night
-const sunI=li*sunVis*(1-.75*rain),moonI=.34*moonVis*(1-.65*rain);
+const sunI=li*sunVis*(1-.7*gm),moonI=.24*moonVis*(1-.65*rain);
 const useSun=sunI>=moonI,ld=useSun?sd:md;
 key.color.copy(useSun?_sc:_kb.setRGB(.58,.68,1));key.intensity=(useSun?sunI:moonI)+flash*1.5;
 // texel-snapped shadow camera following the player

@@ -16,15 +16,13 @@ return (g(0,0)*(1-u)+g(1,0)*u)*(1-v)+(g(0,1)*(1-u)+g(1,1)*u)*v};
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=(y*N+x)*4,g=.5*vn(x,y,4,1)+.3*vn(x,y,8,2)+.2*vn(x,y,32,3),bl=vn(x,y,16,7)*.6+vn(x,y,32,9)*.4;
 d[i]=Math.round(Math.min(1,Math.max(0,(g-.2)*1.6))*5)/5*255;d[i+1]=bl>.74?255:bl>.69?110:0;d[i+2]=h(x,y,11)*255;d[i+3]=255}
 const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
-const PS1_DITHER=`float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}`;
-const PS1_END=`{float bd=fract(bay2(.5*gl_FragCoord.xy)*.25+bay2(gl_FragCoord.xy));gl_FragColor.rgb=floor(gl_FragColor.rgb*31.+bd)/31.;}`;
 // sc: texel density (texture repeats per metre), sat: colour kept, blood: splatter strength, cold: sickly tint
 function ps1Mat(p,key,sc,sat,blood,tint,extra){const U={uGr:{value:GRIME}};return MS(Object.assign({vertexColors:true,roughness:1,metalness:0},p),{key,uni:U,
-vh:'attribute vec4 aM;varying vec4 vM;varying vec3 vOP;varying vec3 vON;',fh:'varying vec4 vM;varying vec3 vOP;varying vec3 vON;uniform sampler2D uGr;'+PS1_DITHER,
+vh:'attribute vec4 aM;varying vec4 vM;varying vec3 vOP;varying vec3 vON;',fh:'varying vec4 vM;varying vec3 vOP;varying vec3 vON;uniform sampler2D uGr;',
 vs:s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vOP=position;vON=normal;')},
 fs:s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`vec3 an=abs(vON);vec2 tp=an.x>an.y&&an.x>an.z?vOP.zy:(an.y>an.z?vOP.xz:vOP.xy);vec4 gr=texture2D(uGr,tp*${sc});
 vec3 vc=pow(vColor,vec3(2.2));float lu=dot(vc,vec3(.3,.59,.11));vc=mix(vec3(lu),vc,${sat})*${tint};vc*=.62+.55*gr.r;vc=mix(vc,vec3(.075,.01,.006),gr.g*${blood});${extra||''}
-diffuseColor.rgb*=vc;`).replace('#include <dithering_fragment>',PS1_END)}})}
+diffuseColor.rgb*=vc;`)}})}
 function cMat(fly){const m=ps1Mat({skinning:true,emissive:fly?lc(0x07050f):new COL(0,0,0)},'crt'+(fly?'f':''),'2.2','.55',fly?'.3':'.6','vec3(.95,.97,.86)');
 m.onBeforeCompile=(f=>s=>{f(s);s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(1.,vM.y,vM.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*.7;')})(m.onBeforeCompile);return m}
 // weapons are merged into the creature mesh, rigidly bound to the right hand

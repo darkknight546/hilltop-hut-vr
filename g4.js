@@ -92,7 +92,7 @@ if(vr){readInput(xf);playerStep(dt)}else preview(dt);
 if(running&&!over)upd(dt);else tcur+=dt;
 world(dt);if(vr){combat(dt);drawWrist();C.position.copy(IN.hp);C.quaternion.copy(IN.hq)}
 cullAll();if(!key.shadow.autoUpdate)key.shadow.needsUpdate=(fno%3===0);fno++;
-R.render(S,C)}
+syncUI();retroRender()}
 
 // ================= boot
 async function boot(){const st=t=>setT($('st'),t),tick=()=>new Promise(r=>setTimeout(r,30));
@@ -109,7 +109,7 @@ preview(0);world(0);drawWrist();showMsg(' ');BOARD_START();
 // compile every shader variant up front (creatures + their shadows, rain, all blades, hands, panels)
 VM.position.set(0,hy+1.4,7);HANDL.position.set(.4,hy+1.4,7);
 const dummies=CT.map((t,i)=>{const o=mkCreature(t);o.mesh.position.set((i-1)*.8,hy+.1,6.5);S.add(o.mesh);return o});rLines.visible=true;for(const w of WPN)w.visible=true;key.shadow.needsUpdate=true;
-C.lookAt(0,hy+1,6.5);cullAll();try{R.compile(S,C);R.render(S,C)}catch(e){}
+C.lookAt(0,hy+1,6.5);cullAll();try{R.compile(S,C);R.compile(SUI,C);R.compile(BLS,BLC);retroRender()}catch(e){}
 rLines.visible=false;setW();dummies.forEach(rmE);BRD.m.visible=false;msgT=0;MSG.m.visible=false;
 booted=true;
 let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr'))}catch(e){}
