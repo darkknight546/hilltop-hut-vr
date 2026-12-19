@@ -51,7 +51,7 @@ function nW(p,out){const e=.004,x=p.x,y=p.y,z=p.z;out.set(sdW(x+e,y,z)-sdW(x-e,y
 
 // ================= Gorilla-Tag locomotion (after Another Axiom's open-source GorillaLocomotion), adapted to an SDF world
 const GT={RH:.055,RHEAD:.17,PREC:.995,SLIDE:.03,ARM:1.5,UNSTICK:1,VLIM:.35,JMUL:1.1,JMAX:6.5,HN:6,
-last:[new V3(),new V3()],was:[false,false],col:[false,false],vel:new V3(),hist:[],hi:0,avg:new V3(),lastRig:new V3(),init:false,floorOff:.45,grounded:false,airT:0,touchT:[0,0]};
+last:[new V3(),new V3()],was:[false,false],col:[false,false],vel:new V3(),hist:[],hi:0,avg:new V3(),lastRig:new V3(),init:false,floorOff:.45,grounded:false,airT:0,touchT:[0,0],STEP:.22,gy:-1e9,CHEST:.3};
 for(let i=0;i<GT.HN;i++)GT.hist.push(new V3());
 const _c1={pos:new V3(),n:new V3()},_c2={pos:new V3(),n:new V3()},_g1=new V3(),_g2=new V3(),_g3=new V3(),_g4=new V3(),_first=[new V3(),new V3()],_cur=[new V3(),new V3()];
 // sphere cast through the SDF: true on contact (out.pos = sphere centre at contact, out.n = surface normal)
@@ -61,20 +61,22 @@ if(L<1e-7)return false;const ix=mv.x/L,iy=mv.y/L,iz=mv.z/L;let t=0;
 for(let i=0;i<40;i++){t+=Math.max(i?sdW(s.x+ix*t,s.y+iy*t,s.z+iz*t)-r:d0,.002);if(t>=L)return false;
 const x=s.x+ix*t,y=s.y+iy*t,z=s.z+iz*t,d=sdW(x,y,z)-r;if(d<.002){out.pos.set(x,y,z);nW(out.pos,out.n);if(d<0)out.pos.addScaledVector(out.n,-d);return true}}return false}
 // cast + slide a little along the surface (two-handed holds slide more, like GorillaLocomotion)
+// head sweep: like sCast, but a head already touching something may still move as long as it doesn't go deeper (never gets stuck)
+function hCast(s,mv,r,out){const d0=sdW(s.x,s.y,s.z)-r;if(d0<.002){const d1=sdW(s.x+mv.x,s.y+mv.y,s.z+mv.z)-r;if(d1>=Math.min(d0,0)-1e-4)return false;out.pos.copy(s);nW(s,out.n);return true}return sCast(s,mv,r,out)}
 function iCast(s,r,mv,single,out){if(!sCast(s,mv,r*GT.PREC,out))return false;
 const fx=out.pos.x,fy=out.pos.y,fz=out.pos.z;_g1.copy(s).add(mv).sub(out.pos);_g1.addScaledVector(out.n,-_g1.dot(out.n)).multiplyScalar(single?.001:GT.SLIDE);
 if(_g1.lengthSq()<1e-12)return true;_g2.set(fx,fy,fz);if(sCast(_g2,_g1,r,out))return true;out.pos.set(fx+_g1.x,fy+_g1.y,fz+_g1.z);return true}
 // one locomotion step. head: world head position, hand[i]: world tracked hand positions (both already include the rig)
 function gtStep(dt,head,hand){const g=GT;
 for(let i=0;i<2;i++){_cur[i].copy(hand[i]);const d=_cur[i].distanceTo(head);if(d>g.ARM)_cur[i].sub(head).multiplyScalar(g.ARM/d).add(head)}
-if(!g.init){g.last[0].copy(_cur[0]);g.last[1].copy(_cur[1]);g.lastRig.copy(RIG.position);g.init=true}
+if(!g.init){g.last[0].copy(_cur[0]);g.last[1].copy(_cur[1]);g.lastRig.copy(RIG.position);g.gy=-1e9;g.init=true}
 const col=g.col;col[0]=col[1]=false;_first[0].set(0,0,0);_first[1].set(0,0,0);
 for(let i=0;i<2;i++){_g3.copy(_cur[i]).sub(g.last[i]);_g3.y-=2*9.8*dt*dt;
  if(iCast(g.last[i],g.RH,_g3,true,_c1)){if(g.was[i])_first[i].copy(g.last[i]).sub(_cur[i]);else _first[i].copy(_c1.pos).sub(_cur[i]);g.vel.set(0,0,0);col[i]=true}}
 const both=(col[0]||g.was[0])&&(col[1]||g.was[1]);
 const mv=_g4.copy(_first[0]).add(_first[1]);if(both)mv.multiplyScalar(.5);
 // the head may not be pushed into geometry
-if(mv.lengthSq()>0){if(sCast(head,mv,g.RHEAD,_c1)){mv.copy(_c1.pos).sub(head)}}
+if(mv.lengthSq()>0){if(hCast(head,mv,g.RHEAD,_c1)){mv.copy(_c1.pos).sub(head)}}
 RIG.position.add(mv);head.add(mv);for(let i=0;i<2;i++)_cur[i].add(mv);
 // final hand positions: hands stop at surfaces (these are what you see)
 for(let i=0;i<2;i++){_g3.copy(_cur[i]).sub(g.last[i]);if(iCast(g.last[i],g.RH,_g3,!both,_c1)){g.last[i].copy(_c1.pos);col[i]=true}else g.last[i].copy(_cur[i])}
@@ -86,10 +88,16 @@ for(let i=0;i<2;i++){if(col[i]&&_cur[i].distanceTo(g.last[i])>g.UNSTICK){g.last[
 const holding=col[0]||col[1];
 if(!holding){g.vel.y-=9.8*dt;g.vel.multiplyScalar(Math.pow(.92,dt));RIG.position.addScaledVector(g.vel,dt);head.addScaledVector(g.vel,dt)}
 // standing support: your virtual feet are floorOff above the real floor, under your head
-g.grounded=false;const fy=RIG.position.y+g.floorOff;let d=sdW(head.x,fy,head.z);
-if(d<0){_g1.set(head.x,fy,head.z);nW(_g1,_g2);if(_g2.y>.42){const up=-d/_g2.y;RIG.position.y+=up;head.y+=up;g.grounded=true;if(g.vel.y<0)g.vel.y=0;if(!holding){const k=Math.pow(.0008,dt);g.vel.x*=k;g.vel.z*=k}}}
+// (vertical only: step up onto low things, but a bed or table edge under your head never pops you up or drops you through the floor)
+g.grounded=false;const fy=RIG.position.y+g.floorOff;
+if(sdW(head.x,fy,head.z)<0){let lift=-1;
+ for(let s=.015;s<=g.STEP+.03;s+=.03)if(sdW(head.x,fy+s,head.z)>=0){let lo=Math.max(0,s-.03),hi=s;for(let k=0;k<6;k++){const m=(lo+hi)/2;if(sdW(head.x,fy+m,head.z)>=0)hi=m;else lo=m}lift=hi;break}
+ let up=0;if(lift>=0){up=Math.min(lift,Math.max(.004,dt*2.2));g.gy=fy+up}else if(g.gy>fy-.6)up=Math.max(0,g.gy-fy);// deep inside furniture: hold your last floor height
+ RIG.position.y+=up;head.y+=up;g.grounded=true;if(g.vel.y<0)g.vel.y=0;if(!holding){const k=Math.pow(.0008,dt);g.vel.x*=k;g.vel.z*=k}}
 // head and chest never inside walls/roof
-for(const oy of[0,-.42]){_g1.set(head.x,head.y+oy,head.z);const e=sdW(_g1.x,_g1.y,_g1.z)-g.RHEAD;if(e<0){nW(_g1,_g2);if(oy<0&&_g2.y>.42)continue;RIG.position.addScaledVector(_g2,-e);head.addScaledVector(_g2,-e);const vn=g.vel.dot(_g2);if(vn<0)g.vel.addScaledVector(_g2,-vn)}}
+for(const oy of[0,-g.CHEST]){_g1.set(head.x,head.y+oy,head.z);const e=sdW(_g1.x,_g1.y,_g1.z)-g.RHEAD;if(e<0){nW(_g1,_g2);if(oy<0&&_g2.y>.42)continue;
+ if(g.grounded){_g2.y=0;const l=_g2.length();if(l<.35)continue;_g2.multiplyScalar(1/l)}// standing: push sideways only (no shoving up onto tables or down into the floor)
+ RIG.position.addScaledVector(_g2,-e);head.addScaledVector(_g2,-e);const vn=g.vel.dot(_g2);if(vn<0)g.vel.addScaledVector(_g2,-vn)}}
 // stay on the map
 const hr=Math.hypot(head.x,head.z);if(hr>84){const k=(hr-84)/hr;RIG.position.x-=head.x*k;RIG.position.z-=head.z*k;head.x-=head.x*k;head.z-=head.z*k;g.vel.x*=.5;g.vel.z*=.5}
 if(fy<-30){RIG.position.set(0,H(0,9.5)-g.floorOff,9.5);g.vel.set(0,0,0);g.init=false}

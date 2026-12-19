@@ -17,7 +17,7 @@ float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
 float h21(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 void main(){vec2 px=floor(vU*uRes),uv=(px+.5)/uRes;vec3 c=texture2D(tC,uv).rgb;
 float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.74)*vec3(1.,.985,.93);c=max(c-.01,0.)*1.03;
-c+=(h21(px+floor(uT*24.)*17.31)-.5)*.045;
+c+=(h21(px+floor(uT*12.)*17.31)-.5)*.022;
 float sl=mod(px.y,2.);c*=1.-.05*sl;
 vec2 e=vec2(fract(vU.x*uEyes),vU.y)-.5;c*=1.-.9*dot(e,e);
 float bd=fract(bay2(.5*px)*.25+bay2(px));c=floor(clamp(c,0.,1.)*31.+bd)/31.;

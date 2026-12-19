@@ -44,13 +44,13 @@ x.fillStyle=wFlash>0&&wFI===j?'#f3c060':j===wHot?(ok?'rgba(224,160,64,.55)':'rgb
 x.textAlign='center';x.fillStyle=ok?'#fff':'rgba(255,255,255,.45)';x.font='600 25px '+FNT;x.fillText(j===1?'Upgrade':lab,b.x+b.w/2,b.y+38);x.font='500 22px '+FNT;x.fillText(j===1?(n?lab+' '+n.cost+'g':'Maxed'):b.c+'g',b.x+b.w/2,b.y+78);x.textAlign='left'});
 WR.tx.needsUpdate=true}
 // message banner that floats in front of you
-const MSG=panel(1024,200,1.3,.254);SUI.add(MSG.m);let msgT=0;const _mv=new V3();
+const MSG=panel(1024,200,1.3,.254);SUI.add(MSG.m);MSG.m.material.depthTest=false;let msgT=0;const _mv=new V3();
 function showMsg(t){const x=MSG.cx;x.clearRect(0,0,1024,200);x.font='700 58px '+FNT;const w=Math.min(1000,x.measureText(t).width+80);rr(x,512-w/2,40,w,120,40);x.fillStyle='rgba(10,8,6,.62)';x.fill();
 x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,512,102);MSG.tx.needsUpdate=true;msgT=3.6;placeFront(MSG.m,1.7,-.12,true)}
 function placeFront(m,dist,dy,snap){_mv.set(0,0,-1).applyQuaternion(HEADQ);_mv.y=0;if(_mv.lengthSq()<1e-6)_mv.set(0,0,-1);_mv.normalize();const tx=HEADW.x+_mv.x*dist,tz=HEADW.z+_mv.z*dist,ty=HEADW.y+dy;
 if(snap)m.position.set(tx,ty,tz);else{m.position.x+=(tx-m.position.x)*.04;m.position.y+=(ty-m.position.y)*.04;m.position.z+=(tz-m.position.z)*.04}m.lookAt(HEADW.x,m.position.y,HEADW.z)}
 // start / game-over board
-const BRD=panel(1024,700,1.5,1.025);SUI.add(BRD.m);
+const BRD=panel(1024,700,1.5,1.025);SUI.add(BRD.m);BRD.m.material.depthTest=false;
 function showBoard(title,lines,foot){const x=BRD.cx;x.clearRect(0,0,1024,700);rr(x,8,8,1008,684,44);x.fillStyle='rgba(16,12,9,.84)';x.fill();x.lineWidth=4;x.strokeStyle='rgba(255,210,150,.4)';x.stroke();
 x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='800 70px '+FNT;x.fillText(title,512,92);x.font='400 37px '+FNT;x.fillStyle='rgba(255,255,255,.88)';lines.forEach((l,i)=>x.fillText(l,512,190+i*62));
 x.fillStyle='#f0b050';x.font='700 44px '+FNT;x.fillText(foot,512,630);BRD.tx.needsUpdate=true;BRD.m.visible=true;placeFront(BRD.m,2.1,-.05,true)}
@@ -60,12 +60,13 @@ function showOver(){showBoard('🔥 The hut has fallen',['You survived '+Math.ma
 const DMG=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),new THREE.MeshBasicMaterial({color:0x8a0000,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));DMG.renderOrder=30;DMG.frustumCulled=false;C.add(DMG);
 
 // ================= per-frame player update (movement, hands, turning, start/restart)
-let curNi=0;const HGT={h:.84,armed:true};try{const v=+localStorage.hh_h;if(v>=.55&&v<=1.3)HGT.h=v}catch(e){}
+let curNi=0;const HGT={h:.6,armed:true};try{const v=+localStorage.hh_h2;if(v>=.35&&v<=1.3)HGT.h=v}catch(e){}
+const setChest=()=>{GT.CHEST=Math.min(.42,HGT.h*.5)};setChest();
 function playerStep(dt){if(!XRS.on){C.position.copy(IN.hp);C.quaternion.copy(IN.hq)}
 // snap turn on the right stick
 const ax=IN.hand[1].ax;if(Math.abs(ax)>.72&&XRS.turnArmed){XRS.turnArmed=false;rigTurn(ax>0?-Math.PI/6:Math.PI/6,HEADW.clone());worldPoses()}else if(Math.abs(ax)<.3)XRS.turnArmed=true;
 // left stick up/down: raise or lower yourself (5 cm steps)
-const ay=IN.hand[0].ay;if(Math.abs(ay)>.72&&HGT.armed&&started){HGT.armed=false;const d=ay>0?.05:-.05;HGT.h=cl(HGT.h-d,.55,1.3);GT.floorOff=cl(GT.floorOff+d,0,1.4);RIG.position.y-=d;worldPoses();try{localStorage.hh_h=HGT.h}catch(e){}showMsg(d>0?'Lower':'Higher')}else if(Math.abs(ay)<.3)HGT.armed=true;
+const ay=IN.hand[0].ay;if(Math.abs(ay)>.72&&HGT.armed&&started){HGT.armed=false;const d=ay>0?.05:-.05;const nh=cl(HGT.h-d,.35,1.3),dd=HGT.h-nh;HGT.h=nh;setChest();GT.floorOff=cl(GT.floorOff+dd,0,1.6);RIG.position.y-=dd;worldPoses();try{localStorage.hh_h2=HGT.h}catch(e){}showMsg(d>0?'Lower':'Higher')}else if(Math.abs(ay)<.3)HGT.armed=true;
 if(IN.hand[0].sc&&!IN.hand[0].psc){setPx(pxi+1);showMsg('Pixels: '+PXM[pxi].n)}
 const was0=GT.col[0],was1=GT.col[1];
 gtStep(dt,HEADW,HANDW);worldPoses();
@@ -76,7 +77,7 @@ for(let i=0;i<2;i++){const now=GT.col[i],was=i?was1:was0;if(now&&!was){const v=M
 P.x=HEADW.x;P.z=HEADW.z;
 // trigger: start / restart
 const tr=IN.hand[1].trig>.75&&IN.hand[1].pt<=.75;
-if(!started&&tr){GT.floorOff=cl(IN.hp.y-HGT.h,0,1.4);started=true;running=true;BRD.m.visible=false;showMsg('Day 1 · get ready for nightfall');snd.buy()}
+if(!started&&tr){GT.floorOff=cl(IN.hp.y-HGT.h,0,1.6);started=true;running=true;BRD.m.visible=false;showMsg('Day 1 · get ready for nightfall');snd.buy()}
 else if(over&&tr){resetGame();BRD.m.visible=false}
 if(BRD.m.visible)placeFront(BRD.m,2.1,-.05,false);
 if(msgT>0){msgT-=dt;MSG.m.visible=true;MSG.m.material.opacity=Math.min(1,msgT/.6);placeFront(MSG.m,1.7,-.12,false)}else MSG.m.visible=false;
