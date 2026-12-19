@@ -1,27 +1,28 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Hilltop Hut VR</title>
-<meta name="description" content="A first-person VR survival game for Meta Quest: defend a log cabin on a forested hill from goblins, orcs and wraiths each night. Gorilla Tag style arm movement, real knife swings, climbable cabin and trees.">
+<html lang="en"><head><meta charset="utf-8"><title>Cabin Fever</title>
+<meta name="description" content="Cabin Fever: a retro PS1-style VR horror survival game for Meta Quest. Defend a log cabin from goblins, orcs and wraiths each night with Gorilla Tag style arm movement, real blade swings, building and warning sensors.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
 canvas{display:block}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#0008 0%,#000d 80%)}
 #ov>div{max-width:520px}
-h1{margin:0 0 10px;font-size:34px;letter-spacing:.5px}
+h1{margin:0 0 10px;font:700 44px Georgia,'Times New Roman',serif;letter-spacing:3px;color:#c0170f;text-shadow:3px 3px 0 #000}
 p{line-height:1.5;margin:8px 0;opacity:.92}
 ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width:440px;opacity:.9}
 #st{margin-top:16px;font-size:15px;opacity:.85}
-#vr{display:none;margin-top:12px;font:700 22px system-ui,sans-serif;padding:16px 40px;border-radius:14px;border:0;background:#e0a040;color:#2a1600;cursor:pointer}
+#vr{display:none;margin-top:12px;font:700 22px system-ui,sans-serif;padding:16px 40px;border-radius:14px;border:0;background:#8a120c;color:#f4e6dc;cursor:pointer}
 #vr:active{transform:scale(.97)}
 </style></head><body>
 <div id="ov"><div>
-<h1>🛖 Hilltop Hut VR</h1>
-<p>Each night goblins, orcs and wraiths come for your cabin on the hill. You start with a rusty kitchen knife.</p>
+<h1>CABIN FEVER</h1>
+<p>Each night goblins, orcs and wraiths come for your cabin in the woods. You start with a rusty kitchen knife.</p>
 <ul>
-<li><b>Move like Gorilla Tag:</b> push off the ground, cabin walls, rocks and trees with your hands. Fling yourself, climb the roof.</li>
-<li><b>Fight for real:</b> swing or stab with your right hand. Harder swings hit harder; headshots count extra.</li>
-<li><b>Left wrist:</b> your health, the hut, gold and the shop. Tap a shop button with your blade tip.</li>
-<li><b>Right stick:</b> snap turn.</li>
+<li><b>Move like Gorilla Tag:</b> push off the ground, walls, rocks and trees with your hands.</li>
+<li><b>A / X:</b> draw or put away your knife (in that hand). Swing it for real.</li>
+<li><b>B:</b> build menu. Point and pull the trigger to choose; pull the trigger twice to place.</li>
+<li><b>Grip, trigger and thumb</b> move your fingers. <b>Right stick:</b> turn.</li>
+<li><b>Left wrist:</b> health, gold, shop and sensor warnings.</li>
 </ul>
 <p id="st">Loading…</p>
 <button id="vr">Enter VR</button>

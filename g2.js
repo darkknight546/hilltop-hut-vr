@@ -213,9 +213,9 @@ for(let i=0;i<84;i++){const u=uv.getX(i),v=uv.getY(i);uv.setXY(i,v*len/2+off,u+o
 g.rotateY(srnd()*6.28);if(axis==='x')g.rotateZ(-Math.PI/2);else g.rotateX(Math.PI/2);g.translate(axis==='x'?(a+b)/2:fixed,yc+(srnd()-.5)*.01,axis==='x'?fixed:(a+b)/2);
 LOGS.push(sliceG(g,0,84));ENDS.push(sliceG(g,84,g.attributes.position.count-84))}
 function cutSeg(segs,a,b){const o=[];for(const [s,e] of segs){if(b<=s||a>=e){o.push([s,e]);continue}if(a>s)o.push([s,a]);if(b<e)o.push([b,e])}return o}
-function logWall(axis,fixed,a,b,y0,rows,ops){for(let i=0;i<rows;i++){const yc=y0+i*.3;let segs=[[a,b]];for(const o of ops)if(yc+.15>o.y0+.02&&yc-.15<o.y1-.02)segs=cutSeg(segs,o.a,o.b);for(const [s,e] of segs)if(e-s>.06)addLog(axis,fixed,s,e,yc)}}
+function logWall(axis,fixed,a,b,y0,rows,ops){for(let i=0;i<rows;i++){const yc=y0+i*.3;let segs=[[a,b]];for(const o of ops)if(yc+.15>o.y0+.02&&yc-.15<o.y1-.02)segs=cutSeg(segs,o.a-(o.in?-.045:.045),o.b+(o.in?-.045:.045));for(const [s,e] of segs)if(e-s>.06)addLog(axis,fixed,s,e,yc)}}
 function rectSub(rs,o){const out=[];for(const r of rs){const [a,b,y0,y1]=r;if(o.b<=a||o.a>=b||o.y1<=y0||o.y0>=y1){out.push(r);continue}if(o.a>a)out.push([a,o.a,y0,y1]);if(o.b<b)out.push([o.b,b,y0,y1]);const xa=Math.max(a,o.a),xb=Math.min(b,o.b);if(o.y0>y0)out.push([xa,xb,y0,o.y0]);if(o.y1<y1)out.push([xa,xb,o.y1,y1])}return out}
-function chink(axis,fixed,a,b,top,ops){let rs=[[a,b,0,top]];for(const o of ops)rs=rectSub(rs,o);for(const [s,e,y0,y1] of rs){const X=axis==='x',g=boxG(X?e-s:.17,y1-y0,X?.17:e-s,1.2);g.translate(X?(s+e)/2:fixed,(y0+y1)/2,X?fixed:(s+e)/2);addB(mChink,g)}}
+function chink(axis,fixed,a,b,top,ops){let rs=[[a,b,0,top]];for(const o of ops)rs=rectSub(rs,o.in?{a:o.a+.045,b:o.b-.045,y0:o.y0,y1:o.y1}:{a:o.a-.045,b:o.b+.045,y0:o.y0>0?o.y0-.035:o.y0,y1:o.y1+.054});for(const [s,e,y0,y1] of rs){const X=axis==='x',g=boxG(X?e-s:.17,y1-y0,X?.17:e-s,1.2);g.translate(X?(s+e)/2:fixed,(y0+y1)/2,X?fixed:(s+e)/2);addB(mChink,g)}}
 function winFrame(axis,fixed,o,sill){const t=.09,X=axis==='x',L=o.b-o.a,m=(o.a+o.b)/2,h=o.y1-o.y0,dp=.44;
 const P=(w,hh,d,cx,cy,mat)=>{const g=boxG(X?w:d,hh,X?d:w,1.2);if(!X){const uv=g.attributes.uv;}g.translate(X?cx:fixed,cy,X?fixed:cx);addB(mat||mWoodD,g)};
 P(t,h,dp,o.a-t/2,o.y0+h/2);P(t,h,dp,o.b+t/2,o.y0+h/2);P(L+2*t,t*1.2,dp,m,o.y1+t*.6);if(sill)P(L+2*t+.06,.07,dp+.14,m,o.y0-.035)}
@@ -224,7 +224,7 @@ const g=boxG(X?.5:.045,.9,X?.045:.5,1.2);g.translate(X?side*.25:0,0,X?0:side*.25
 for(const yy of[-.3,.3]){const b=boxG(X?.46:.05,.06,X?.05:.46,1);b.translate(X?side*.25:out>0?.04:-.04,yy,X?(out>0?.04:-.04):side*.25);addB(mWoodD,b.applyMatrix4(M))}}
 let DOOR,LANT,HL,FL,HEARTH;
 function buildHut(){sseed(9001);
-const OPF=[{a:-.62,b:.62,y0:0,y1:2.1},{a:-2.3,b:-1.3,y0:1.2,y1:2.1}],OPB=[{a:-.5,b:.5,y0:1.2,y1:2.1}],OPR=[{a:-.5,b:.5,y0:1.35,y1:2.25}],OPL=[{a:-.15,b:1.35,y0:-1,y1:9}];
+const OPF=[{a:-.62,b:.62,y0:0,y1:2.1},{a:-2.3,b:-1.3,y0:1.2,y1:2.1}],OPB=[{a:-.5,b:.5,y0:1.2,y1:2.1}],OPR=[{a:-.5,b:.5,y0:1.35,y1:2.25}],OPL=[{a:-.15,b:1.35,y0:-1,y1:9,in:1}];
 logWall('x',2.35,-3.15,3.15,.15,11,OPF);logWall('x',-2.35,-3.15,3.15,.15,11,OPB);logWall('z',2.85,-2.65,2.65,.3,10,OPR);logWall('z',-2.85,-2.65,2.65,.3,10,OPL);
 const lm=new THREE.Mesh(mergeG(LOGS),mLog),em=new THREE.Mesh(mergeG(ENDS),mEnd);for(const m of[lm,em]){m.castShadow=m.receiveShadow=true;m.layers.enable(1);HUT.add(m)}LOGS.length=0;ENDS.length=0;
 chink('x',2.35,-2.85,2.85,3.3,OPF);chink('x',-2.35,-2.85,2.85,3.3,OPB);chink('z',2.85,-2.35,2.35,3.15,OPR);chink('z',-2.85,-2.35,2.35,3.15,OPL);
@@ -247,7 +247,7 @@ for(const x of[-1.3,1.3]){const g=new THREE.CylinderGeometry(.09,.09,5,10,1).toN
 // stone hearth + chimney
 const SB=(x0,x1,y0,y1,z0,z1,m)=>{const g=boxG(x1-x0,y1-y0,z1-z0,1.4);g.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);addB(m||mStone,g)};
 SB(-3.25,-2.75,-.1,3.45,-.15,1.35);SB(-2.75,-2.1,0,.85,-.15,.17);SB(-2.75,-2.1,0,.85,1.03,1.35);SB(-2.75,-2.1,.85,1.3,-.15,1.35);SB(-2.75,-2.3,1.3,3.45,-.05,1.25);
-SB(-3.2,-2.4,3.45,6.7,.02,1.18);SB(-3.27,-2.33,6.7,6.84,-.05,1.25);SB(-2.12,-1.48,0,.07,-.28,1.48);SB(-2.745,-2.73,.02,.84,.17,1.03,mSoot);SB(-2.74,-2.1,.84,.86,.17,1.03,mSoot);
+SB(-3.2,-2.4,3.45,6.7,.02,1.18);SB(-3.27,-2.33,6.7,6.84,-.05,1.25);SB(-2.12,-1.48,0,.105,-.28,1.48);SB(-2.745,-2.73,.02,.84,.17,1.03,mSoot);SB(-2.74,-2.1,.84,.86,.17,1.03,mSoot);
 const mant=boxG(.28,.14,1.8,1);mant.translate(-2.2,1.36,.6);addB(mWoodD,mant);
 // furniture
 const B=(w,h,d,x,y,z,m,ry)=>{const g=boxG(w,h,d,1.1);if(ry)g.rotateY(ry);g.translate(x,y,z);addB(m||mWood,g)};

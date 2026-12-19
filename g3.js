@@ -75,17 +75,33 @@ let ar=-sw*.5,fr=-.3-Math.abs(sw)*.25;if(e.aw>0){const k=cl(e.aw/.5,0,1);ar=lerp
 B.armR.rotation.x=ar+(t.fly?-.6:0);B.armR.rotation.z=t.fly?-.05:.04;B.foreR.rotation.x=fr;B.handR.rotation.x=e.aw>0?-.3:0}
 
 // ================= first-person hands + weapons
-// right hand (holds the weapons) and left hand, placed every frame from the VR controllers
-const VM=new THREE.Group(),HANDL=new THREE.Group();S.add(VM,HANDL);
+// one sculpted, rigged hand (mirrored for the left); its fingers follow the controller's grip, trigger and thumb sensors
+const HG=[new THREE.Group(),new THREE.Group()];S.add(HG[0],HG[1]);const HANDL=HG[0],VM=HG[1];
 // first-person hands in the same PS1 horror style: pale, dirty, blood on the knuckles; dark grubby sleeve
-const mSkinH=ps1Mat({},'hskin','6.','.6','.5','vec3(.8,.72,.66)'),mClothH=ps1Mat({},'hcloth','6.','.35','.3','vec3(.42,.4,.38)');
-const HANDG=[null,null];
-async function loadHand(name,slot){const {hd,tk}=await fetchBin('c/'+name+'.json'),nv=hd.nv,ni=hd.ni;const P=tk(Float32Array,nv*3),N=tk(Int8Array,nv*3),C3=tk(Uint8Array,nv*3),A4=tk(Uint8Array,nv*4),I=tk(Uint16Array,ni);
+const mSkinH=ps1Mat({skinning:true},'hskin','6.','.6','.5','vec3(.8,.72,.66)'),mClothH=ps1Mat({skinning:true},'hcloth','6.','.35','.3','vec3(.42,.4,.38)');
+let HRIG=null;const HANDS=[null,null];
+async function loadRig(){const {hd,tk}=await fetchBin('c/handR.json'),nv=hd.nv,ni=hd.ni;const P=tk(Float32Array,nv*3),N=tk(Int8Array,nv*3),C3=tk(Uint8Array,nv*3),A4=tk(Uint8Array,nv*4),SI=tk(Uint8Array,nv*4),SW=tk(Uint8Array,nv*4),I=tk(Uint16Array,ni);
 const sk=[],ct=[];for(let i=0;i<ni;i+=3){const c=A4[I[i]*4+3]>127||A4[I[i+1]*4+3]>127||A4[I[i+2]*4+3]>127;(c?ct:sk).push(I[i],I[i+1],I[i+2])}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3,true));g.setAttribute('color',new THREE.BufferAttribute(C3,3,true));
-g.setAttribute('aM',new THREE.BufferAttribute(A4,4,true));g.setIndex(new THREE.BufferAttribute(new Uint16Array(sk.concat(ct)),1));g.addGroup(0,sk.length,0);g.addGroup(sk.length,ct.length,1);g.computeBoundingSphere();HANDG[slot]=g}
-function addHands(){for(let i=0;i<2;i++){if(!HANDG[i])continue;const m=new THREE.Mesh(HANDG[i],[mSkinH,mClothH]);m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;
-if(i===0){m.scale.x=-1;HANDL.add(m)}else VM.add(m)}}
+g.setAttribute('aM',new THREE.BufferAttribute(A4,4,true));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(Uint16Array.from(SI),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4,true));
+g.setIndex(new THREE.BufferAttribute(new Uint16Array(sk.concat(ct)),1));g.addGroup(0,sk.length,0);g.addGroup(sk.length,ct.length,1);g.computeBoundingSphere();
+const q=a=>new THREE.Quaternion(a[0],a[1],a[2],a[3]),PO={};for(const k in hd.poses)PO[k]=hd.poses[k].map(q);
+// finger groups for posing: which bones curl with which control
+const F={index:[],middle:[],ring:[],little:[],thumb:[]};hd.bones.forEach((b,i)=>{const f=b.n.split('_')[0];if(F[f])F[f].push(i)});
+HRIG={g,hd,PO,F,tipBone:F.index[2],tipOff:new V3().fromArray(hd.tips[0]).sub(new V3().fromArray(hd.bones[F.index[2]].j))}}
+function addHands(){const hd=HRIG.hd;for(let i=0;i<2;i++){const bones=hd.bones.map(()=>new THREE.Bone());
+ hd.bones.forEach((b,k)=>{const bo=bones[k];bo.position.fromArray(b.j);if(b.p>=0){bo.position.sub(new V3().fromArray(hd.bones[b.p].j));bones[b.p].add(bo)}});
+ const m=new THREE.SkinnedMesh(HRIG.g,[mSkinH,mClothH]);m.add(bones[0]);m.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));
+ if(i===0)m.scale.x=-1;m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;HG[i].add(m);
+ HANDS[i]={m,bones,c:{mid:.2,idx:0,th:0,fist:0}}}}
+// pose a hand: curls are 0 (open) .. 1 (fist); idx below 0 straightens the index (pointing); th 0..1 rests the thumb on the controller
+const _qa=new THREE.Quaternion(),_qI=new THREE.Quaternion();
+function poseHand(i,tg,dt){const H=HANDS[i];if(!H)return;const c=H.c,k=1-Math.pow(1e-4,dt);for(const n in tg)c[n]+=(tg[n]-c[n])*k;
+ const {PO,F}=HRIG,B=H.bones,curl=(ids,v)=>{for(const b of ids){if(v>=0)B[b].quaternion.copy(_qI).slerp(PO.fist[b],v);else B[b].quaternion.copy(_qI).slerp(PO.point[b],-v)}};
+ const f=c.fist;curl(F.index,c.idx+(1-c.idx)*f);for(const n of['middle','ring','little'])curl(F[n],c.mid+(1-c.mid)*f);
+ for(const b of F.thumb){_qa.copy(_qI).slerp(PO.thumbDown[b],c.th);B[b].quaternion.copy(_qa).slerp(PO.fist[b],f)}}
+// world position of the index fingertip (for pressing panel buttons with a bare hand)
+function fingerTip(i,out){const H=HANDS[i];if(!H)return out.copy(HG[i].position);HG[i].updateMatrixWorld(true);return out.copy(HRIG.tipOff).applyMatrix4(H.bones[HRIG.tipBone].matrixWorld)}
 const mRust=MS({map:TX.metal,roughnessMap:TX.metalR,metalness:.65,roughness:1}),mBrass=MS({color:lc(0xb08840),metalness:.9,roughness:.35});
 const mIron2=MS({color:lc(0x9da3a9),metalness:.88,roughness:.4}),mSteel=MS({color:lc(0xd4d9df),metalness:.95,roughness:.24}),mMoon=MS({color:lc(0xd8ecff),metalness:.9,roughness:.2,emissive:lc(0x2a78c8),emissiveIntensity:.9});
 const mGrip=MS({map:TX.cloth,normalMap:TX.clothN,color:lc(0x3a2516),roughness:.9}),mHandle=MS({map:TX.wood,normalMap:TX.woodN,color:lc(0x8a6448),roughness:.75});
@@ -95,6 +111,8 @@ else{s.moveTo(0,w0/2);s.lineTo(L-tip,w1/2);s.lineTo(L,0);s.lineTo(L-tip,-w1/2);s
 const g=new THREE.ExtrudeGeometry(s,{depth:th,bevelEnabled:true,bevelThickness:th*.45,bevelSize:knife?.0012:.0045,bevelSegments:2,curveSegments:6});g.translate(0,0,-th/2);g.rotateY(Math.PI/2);
 const uv=g.attributes.uv,p=g.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,-p.getZ(i)*3,p.getY(i)*3);return g}
 const _o3=new THREE.Object3D();function tg(g,px,py,pz,rx,ry,rz){_o3.position.set(px||0,py||0,pz||0);_o3.rotation.set(rx||0,ry||0,rz||0);_o3.scale.set(1,1,1);_o3.updateMatrix();return g.applyMatrix4(_o3.matrix)}
+const WH=new THREE.Group();let hold=-1;// weapon holder; hold = hand holding it (-1: sheathed)
+function equip(i){if(WH.parent)WH.parent.remove(WH);hold=i;if(i>=0){HG[i].add(WH);WH.scale.x=i===0?-1:1}WH.visible=i>=0}
 function buildVM(){
 // 0: rusty kitchen knife
 let g=new THREE.Group();const hd=new THREE.Mesh(new THREE.CylinderGeometry(.012,.0128,.12,14),mHandle);hd.scale.set(.9,1,1);hd.rotation.x=Math.PI/2;hd.position.z=.038;g.add(hd);
@@ -108,7 +126,7 @@ const fu=new THREE.Mesh(boxG(.0092,.009,L*.6,1),MS({color:lc(0x2a2c30),metalness
 const gd=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,gw,8),mat===mMoon?mSteel:mIron2);gd.position.set(0,0,-.03);g.add(gd);
 const gp=new THREE.Mesh(new THREE.CylinderGeometry(.0124,.0124,gl+.021,12),mGrip);gp.rotation.x=Math.PI/2;gp.position.z=(gl-.021)/2;g.add(gp);
 const pm=new THREE.Mesh(sphG(.019,1,1,1.2,10,8),mat===mMoon?mSteel:mBrass);pm.position.z=gl+.008;g.add(pm);WPN.push(g)}
-for(const w of WPN){w.visible=false;VM.add(w)}VM.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false}})}
+for(const w of WPN){w.visible=false;WH.add(w)}WH.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false}})}
 const WD=[{n:"Rusty kitchen knife",dmg:1,r:2.4,cd:.5,st:6},{n:"Iron shortsword",dmg:2,r:2.9,cd:.55,cost:25,st:8},{n:"Steel longsword",dmg:4,r:3.3,cd:.62,cost:70,st:10},{n:"Moonfire blade",dmg:8,r:3.7,cd:.52,cost:150,st:9}];
 let wi=0;function setW(){WPN.forEach((w,i)=>w.visible=i===wi)}
 

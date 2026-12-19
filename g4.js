@@ -21,7 +21,7 @@ if(i==3){if(gold<15)return msg("Need 15 gold");if(P.hp>=100)return msg("You're n
 function end(){over=true;running=false;showOver()}
 function dawn(){E.forEach(rmE);E.length=0;Cp.forEach(o=>rmE(o.e));Cp.length=0;q=0;const b=15+night*5;gold+=b;hutS.hp=Math.min(hutS.max,hutS.hp+20);msg("☀ Dawn. The creatures flee. +"+b+" gold")}
 function respawn(){RIG.position.set(0,H(0,9.6)-GT.floorOff,9.6);GT.vel.set(0,0,0);GT.init=false;worldPoses()}
-function resetGame(){E.forEach(rmE);E.length=0;Cp.forEach(o=>rmE(o.e));Cp.length=0;gold=30;c=10;night=0;isN=false;q=0;kills=0;P.hp=100;hutS.hp=hutS.max;wi=0;setW();bInit=false;rain=0;over=false;running=true;respawn();msg('Day 1 · get ready for nightfall')}
+function resetGame(){E.forEach(rmE);E.length=0;Cp.forEach(o=>rmE(o.e));Cp.length=0;gold=30;c=10;night=0;isN=false;q=0;kills=0;P.hp=100;hutS.hp=hutS.max;wi=0;setW();bInit=false;rain=0;over=false;running=true;respawn();clearSensors();msg('Day 1 · press A or X to draw your knife')}
 
 // ================= per-frame update
 const kdE=dt=>Math.pow(.02,dt);
@@ -101,16 +101,17 @@ st('Growing grass…');await tick();buildGrass();grassQ();
 st('Growing the forest…');await tick();buildTrees();
 st('Building the cabin…');await tick();buildHut();buildCampfire();buildPhys();
 st('Forging your knife…');await tick();buildVM();setW();
-st('Sculpting creatures and hands…');await Promise.all(CT.map(loadC).concat([loadHand('handL',0),loadHand('hand',1)]));addHands();
+st('Sculpting creatures and hands…');await Promise.all(CT.map(loadC).concat([loadRig()]));addHands();
 await new Promise(r=>{const t0=performance.now(),ck=()=>{if(texReady||performance.now()-t0>25000)r();else{st('Loading textures… '+Math.round(texDone/Math.max(1,texTot)*100)+'%');setTimeout(ck,120)}};ck()});
 st('Preparing shaders…');await tick();
 ENVT=makeEnv();for(const m of VMET){m.envMap=ENVT;m.needsUpdate=true}
-preview(0);world(0);drawWrist();showMsg(' ');BOARD_START();
+preview(0);world(0);drawWrist();showMsg(' ');openMenu('main');
 // compile every shader variant up front (creatures + their shadows, rain, all blades, hands, panels)
 VM.position.set(0,hy+1.4,7);HANDL.position.set(.4,hy+1.4,7);
-const dummies=CT.map((t,i)=>{const o=mkCreature(t);o.mesh.position.set((i-1)*.8,hy+.1,6.5);S.add(o.mesh);return o});rLines.visible=true;for(const w of WPN)w.visible=true;key.shadow.needsUpdate=true;
+const dummies=CT.map((t,i)=>{const o=mkCreature(t);o.mesh.position.set((i-1)*.8,hy+.1,6.5);S.add(o.mesh);return o});rLines.visible=true;equip(1);for(const w of WPN)w.visible=true;key.shadow.needsUpdate=true;
+const dsen=mkSensor(),dsen2=mkSensor();dsen.g.position.set(.6,hy,6.2);dsen2.g.position.set(-.6,hy,6.2);dsen2.l.material=mLensOn;dsen2.sp.visible=true;S.add(dsen.g,dsen2.g);GHOST.visible=true;GHOST.position.set(0,hy,6);SLIGHT.intensity=.5;SLIGHT.position.set(0,hy+.6,6);for(const r of RAYS)r.m.visible=r.d.visible=true;
 C.lookAt(0,hy+1,6.5);cullAll();try{R.compile(S,C);R.compile(SUI,C);R.compile(BLS,BLC);retroRender()}catch(e){}
-rLines.visible=false;setW();dummies.forEach(rmE);BRD.m.visible=false;msgT=0;MSG.m.visible=false;
+rLines.visible=false;setW();equip(-1);dummies.forEach(rmE);S.remove(dsen.g,dsen2.g);GHOST.visible=false;SLIGHT.intensity=0;for(const r of RAYS)r.m.visible=r.d.visible=false;closeMenu();msgT=0;MSG.m.visible=false;
 booted=true;
 let ok=false;try{ok=!!(navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr'))}catch(e){}
 if(ok){st('Put on your headset, stand in a clear space, then:');$('vr').style.display='inline-block';$('vr').onclick=enterVR}
