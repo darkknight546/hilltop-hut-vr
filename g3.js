@@ -7,16 +7,26 @@ pts.push([r0*.93,r0*.22],[r0*.62,r0*.6],[.001,r0*.8]);return lath(pts,seg||10)}
 const sphG=(r,sx,sy,sz,ws,hs)=>{const g=new THREE.SphereGeometry(r,ws||12,hs||9);g.scale(sx||1,sy||1,sz||1);return g};
 
 // ================= creatures: sculpted single-skin meshes (c/*.bin) with smooth skin weights
-const CT=[{n:'goblin',hp:3,sp:3.2,dm:5,s:.84,g:3,eye:0xffc22e},{n:'orc',hp:10,sp:1.9,dm:12,s:1.15,g:8,eye:0xff3a1e},{n:'wraith',hp:5,sp:4,dm:7,s:1.12,g:6,fly:1,eye:0x76ffee}];
+const CT=[{n:'goblin',hp:5,sp:3.2,dm:5,s:.84,g:3,eye:0xffc22e},{n:'orc',hp:16,sp:1.9,dm:12,s:1.15,g:8,eye:0xff3a1e},{n:'wraith',hp:8,sp:4,dm:7,s:1.12,g:6,fly:1,eye:0x76ffee}];
 const TPL={},CMU={uSkin:{value:TX.skin}};let ENVT=null;
-function cMat(fly){const m=MS({vertexColors:true,roughness:1,metalness:1,skinning:true,emissive:fly?lc(0x07050f):new COL(0,0,0)},{key:'crt',uni:CMU,
-vh:'attribute vec4 aM;varying vec4 vM;varying vec3 vOP;varying vec3 vON;',fh:'varying vec4 vM;varying vec3 vOP;varying vec3 vON;uniform sampler2D uSkin;',
+// ---- PS1-era horror look (low-poly, faceted, chunky nearest-filtered grime texels, 15-bit colour with ordered dither)
+const GRIME=(()=>{const N=64,d=new Uint8Array(N*N*4),h=(x,y,s)=>{const v=Math.sin(((x%N+N)%N)*127.1+((y%N+N)%N)*311.7+s*74.7)*43758.5453;return v-Math.floor(v)};
+const vn=(x,y,f,s)=>{const X=x*f/N,Y=y*f/N,x0=Math.floor(X),y0=Math.floor(Y),tx=X-x0,ty=Y-y0,w=v=>v*N/f,g=(i,j)=>h(w((x0+i)%f),w((y0+j)%f),s),u=tx*tx*(3-2*tx),v=ty*ty*(3-2*ty);
+return (g(0,0)*(1-u)+g(1,0)*u)*(1-v)+(g(0,1)*(1-u)+g(1,1)*u)*v};
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=(y*N+x)*4,g=.5*vn(x,y,4,1)+.3*vn(x,y,8,2)+.2*vn(x,y,32,3),bl=vn(x,y,16,7)*.6+vn(x,y,32,9)*.4;
+d[i]=Math.round(Math.min(1,Math.max(0,(g-.2)*1.6))*5)/5*255;d[i+1]=bl>.74?255:bl>.69?110:0;d[i+2]=h(x,y,11)*255;d[i+3]=255}
+const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
+const PS1_DITHER=`float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}`;
+const PS1_END=`{float bd=fract(bay2(.5*gl_FragCoord.xy)*.25+bay2(gl_FragCoord.xy));gl_FragColor.rgb=floor(gl_FragColor.rgb*31.+bd)/31.;}`;
+// sc: texel density (texture repeats per metre), sat: colour kept, blood: splatter strength, cold: sickly tint
+function ps1Mat(p,key,sc,sat,blood,tint,extra){const U={uGr:{value:GRIME}};return MS(Object.assign({vertexColors:true,roughness:1,metalness:0},p),{key,uni:U,
+vh:'attribute vec4 aM;varying vec4 vM;varying vec3 vOP;varying vec3 vON;',fh:'varying vec4 vM;varying vec3 vOP;varying vec3 vON;uniform sampler2D uGr;'+PS1_DITHER,
 vs:s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vOP=position;vON=normal;')},
-fs:s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`vec3 bw=pow(abs(vON),vec3(4.));bw/=bw.x+bw.y+bw.z;float sc=mix(2.4,1.8,vM.z);
-float det=dot(texture2D(uSkin,vOP.zy*sc).rgb*bw.x+texture2D(uSkin,vOP.xz*sc).rgb*bw.y+texture2D(uSkin,vOP.xy*sc).rgb*bw.z,vec3(.3333));
-diffuseColor.rgb*=pow(vColor,vec3(2.2))*(.8+.42*det);`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x;')
-}});
-if(ENVT){m.envMap=ENVT;m.envMapIntensity=.3}return m}
+fs:s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`vec3 an=abs(vON);vec2 tp=an.x>an.y&&an.x>an.z?vOP.zy:(an.y>an.z?vOP.xz:vOP.xy);vec4 gr=texture2D(uGr,tp*${sc});
+vec3 vc=pow(vColor,vec3(2.2));float lu=dot(vc,vec3(.3,.59,.11));vc=mix(vec3(lu),vc,${sat})*${tint};vc*=.62+.55*gr.r;vc=mix(vc,vec3(.075,.01,.006),gr.g*${blood});${extra||''}
+diffuseColor.rgb*=vc;`).replace('#include <dithering_fragment>',PS1_END)}})}
+function cMat(fly){const m=ps1Mat({skinning:true,emissive:fly?lc(0x07050f):new COL(0,0,0)},'crt'+(fly?'f':''),'2.2','.55',fly?'.3':'.6','vec3(.95,.97,.86)');
+m.onBeforeCompile=(f=>s=>{f(s);s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(1.,vM.y,vM.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*.7;')})(m.onBeforeCompile);return m}
 // weapons are merged into the creature mesh, rigidly bound to the right hand
 function wpnParts(n,G){const o=[],T=(g,x,y,z)=>{g=g.index?g.toNonIndexed():g;g.translate(G[0]+(x||0),G[1]+(y||0),G[2]+(z||0));return g};
 if(n==='goblin'){o.push([T(new THREE.CylinderGeometry(.0115,.0125,.095,8).rotateX(Math.PI/2)),0x3a2a1c,0,.8],[T(boxG(.012,.048,.014,1),0,0,.052),0x55524d,.9,.45],
@@ -33,7 +43,9 @@ const pos=tk(Float32Array,nv*3),nrm=tk(Int8Array,nv*3),col=tk(Uint8Array,nv*3),a
 const bn=hd.bones.map(b=>b[0]),bw=hd.bones.map(b=>b[2]),bi=n=>bn.indexOf(n),hR=bi('handR');
 const parts=hd.extra.grip?wpnParts(t.n,hd.extra.grip):[];let nw=0;for(const p of parts)nw+=p[0].attributes.position.count;
 const N=nv+nw,P2=new Float32Array(N*3),N2=new Int8Array(N*3),C2=new Uint8Array(N*3),M2=new Uint8Array(N*4),I2=new Uint8Array(N*4),W2=new Uint8Array(N*4),X2=new Uint16Array(ni+nw);
-P2.set(pos);N2.set(nrm);C2.set(col);M2.set(am);I2.set(si);W2.set(sw);X2.set(idx);let v=nv,k=ni;
+P2.set(pos);N2.set(nrm);C2.set(col);
+// hollow, dark eye sockets (PS1 horror faces)
+for(const ey of hd.extra.eyes)for(let i=0;i<nv;i++){const d=Math.hypot(pos[i*3]-ey[0],pos[i*3+1]-ey[1],pos[i*3+2]-ey[2]);if(d<.034){const k=Math.min(1,Math.max(.06,(d-.012)/.022));for(let j=0;j<3;j++)C2[i*3+j]=Math.round(C2[i*3+j]*k)}}M2.set(am);I2.set(si);W2.set(sw);X2.set(idx);let v=nv,k=ni;
 for(const [g,c,me,ro] of parts){const p=g.attributes.position,q=g.attributes.normal,cc=new COL(c);for(let i=0;i<p.count;i++,v++){P2[v*3]=p.getX(i);P2[v*3+1]=p.getY(i);P2[v*3+2]=p.getZ(i);
 N2[v*3]=q.getX(i)*127;N2[v*3+1]=q.getY(i)*127;N2[v*3+2]=q.getZ(i)*127;C2[v*3]=cc.r*255;C2[v*3+1]=cc.g*255;C2[v*3+2]=cc.b*255;M2[v*4]=me*255;M2[v*4+1]=ro*255;M2[v*4+2]=255;I2[v*4]=hR;W2[v*4]=255;X2[k++]=v}}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P2,3));geo.setAttribute('normal',new THREE.BufferAttribute(N2,3,true));geo.setAttribute('color',new THREE.BufferAttribute(C2,3,true));
@@ -67,21 +79,8 @@ B.armR.rotation.x=ar+(t.fly?-.6:0);B.armR.rotation.z=t.fly?-.05:.04;B.foreR.rota
 // ================= first-person hands + weapons
 // right hand (holds the weapons) and left hand, placed every frame from the VR controllers
 const VM=new THREE.Group(),HANDL=new THREE.Group();S.add(VM,HANDL);
-// sculpted human hand: baked colour/roughness per vertex, triplanar skin micro-normals, warm subsurface rim
-function hMat(tex,sc,ns,rim,key){return MS({vertexColors:true,roughness:1,metalness:0},{key,uni:{uHS:{value:tex}},
-vh:'attribute vec4 aM;varying vec4 vM;varying vec3 vOP;varying vec3 vON;varying vec3 vAX;varying vec3 vAY;varying vec3 vAZ;',
-fh:'varying vec4 vM;varying vec3 vOP;varying vec3 vON;varying vec3 vAX;varying vec3 vAY;varying vec3 vAZ;uniform sampler2D uHS;',
-vs:s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;vOP=position;vON=normal;vAX=normalMatrix[0];vAY=normalMatrix[1];vAZ=normalMatrix[2];')},
-fs:s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`vec3 bwH=pow(abs(vON),vec3(4.));bwH/=bwH.x+bwH.y+bwH.z;vec3 hp=vOP*${sc};
-vec3 tX=texture2D(uHS,hp.zy).rgb,tY=texture2D(uHS,hp.xz).rgb,tZ=texture2D(uHS,hp.xy).rgb;float cav=tX.b*bwH.x+tY.b*bwH.y+tZ.b*bwH.z;
-diffuseColor.rgb*=pow(vColor,vec3(2.2))*(.78+.4*cav)*(1.-.12*vM.x);`)
-.replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(vM.y*(1.12-.22*cav),.05,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=0.;')
-.replace('#include <normal_fragment_maps>',`{vec3 on=normalize(vON);vec2 nX=tX.rg*2.-1.,nY=tY.rg*2.-1.,nZ=tZ.rg*2.-1.;
-vec3 q=normalize(vec3(nX+on.zy,on.x).zyx*bwH.x+vec3(nY+on.xz,on.y).xzy*bwH.y+vec3(nZ+on.xy,on.z)*bwH.z);q=normalize(mix(on,q,${ns}*(1.-.6*vM.z)));
-normal=normalize(q.x*vAX+q.y*vAY+q.z*vAZ);}`)
-.replace(/#include <lights_fragment_end>(?![\s\S]*#include <lights_fragment_end>)/,`#include <lights_fragment_end>
-{float nvH=clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*vec3(.6,.17,.1)*pow(1.-nvH,2.5)*${rim};}`)}})}
-const mSkinH=hMat(TX.hskin,'46.','.5','1.1','hskin'),mClothH=hMat(TX.clothN,'7.','.75','0.','hcloth');
+// first-person hands in the same PS1 horror style: pale, dirty, blood on the knuckles; dark grubby sleeve
+const mSkinH=ps1Mat({},'hskin','6.','.6','.5','vec3(.8,.72,.66)'),mClothH=ps1Mat({},'hcloth','6.','.35','.3','vec3(.42,.4,.38)');
 const HANDG=[null,null];
 async function loadHand(name,slot){const {hd,tk}=await fetchBin('c/'+name+'.json'),nv=hd.nv,ni=hd.ni;const P=tk(Float32Array,nv*3),N=tk(Int8Array,nv*3),C3=tk(Uint8Array,nv*3),A4=tk(Uint8Array,nv*4),I=tk(Uint16Array,ni);
 const sk=[],ct=[];for(let i=0;i<ni;i+=3){const c=A4[I[i]*4+3]>127||A4[I[i+1]*4+3]>127||A4[I[i+2]*4+3]>127;(c?ct:sk).push(I[i],I[i+1],I[i+2])}

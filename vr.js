@@ -52,16 +52,18 @@ const BRD=panel(1024,700,1.5,1.025);S.add(BRD.m);
 function showBoard(title,lines,foot){const x=BRD.cx;x.clearRect(0,0,1024,700);rr(x,8,8,1008,684,44);x.fillStyle='rgba(16,12,9,.84)';x.fill();x.lineWidth=4;x.strokeStyle='rgba(255,210,150,.4)';x.stroke();
 x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.font='800 70px '+FNT;x.fillText(title,512,92);x.font='400 37px '+FNT;x.fillStyle='rgba(255,255,255,.88)';lines.forEach((l,i)=>x.fillText(l,512,190+i*62));
 x.fillStyle='#f0b050';x.font='700 44px '+FNT;x.fillText(foot,512,630);BRD.tx.needsUpdate=true;BRD.m.visible=true;placeFront(BRD.m,2.1,-.05,true)}
-const BOARD_START=()=>showBoard('🛖 Hilltop Hut',['Move like Gorilla Tag: push off the ground, walls,','rocks and trees with your hands. Climb the cabin!','Swing your knife for real to fight.','Look at your left wrist: health, hut, gold and shop.','Right stick: snap turn. Survive the nights.'],'Stand up straight and pull the right trigger');
+const BOARD_START=()=>showBoard('🛖 Hilltop Hut',['Move like Gorilla Tag: push off the ground, walls,','rocks and trees with your hands. Climb the cabin!','Swing your knife for real to fight.','Look at your left wrist: health, hut, gold and shop.','Right stick: snap turn. Left stick up/down: your height.'],'Stand up straight and pull the right trigger');
 function showOver(){showBoard('🔥 The hut has fallen',['You survived '+Math.max(0,night-(isN?1:0))+' full night(s)','and defeated '+kills+' creatures.'],'Pull the right trigger to play again')}
 // red flash around your head when hurt
 const DMG=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),new THREE.MeshBasicMaterial({color:0x8a0000,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false,fog:false}));DMG.renderOrder=30;DMG.frustumCulled=false;C.add(DMG);
 
 // ================= per-frame player update (movement, hands, turning, start/restart)
-let curNi=0;
+let curNi=0;const HGT={h:.84,armed:true};try{const v=+localStorage.hh_h;if(v>=.55&&v<=1.3)HGT.h=v}catch(e){}
 function playerStep(dt){if(!XRS.on){C.position.copy(IN.hp);C.quaternion.copy(IN.hq)}
 // snap turn on the right stick
 const ax=IN.hand[1].ax;if(Math.abs(ax)>.72&&XRS.turnArmed){XRS.turnArmed=false;rigTurn(ax>0?-Math.PI/6:Math.PI/6,HEADW.clone());worldPoses()}else if(Math.abs(ax)<.3)XRS.turnArmed=true;
+// left stick up/down: raise or lower yourself (5 cm steps)
+const ay=IN.hand[0].ay;if(Math.abs(ay)>.72&&HGT.armed&&started){HGT.armed=false;const d=ay>0?.05:-.05;HGT.h=cl(HGT.h-d,.55,1.3);GT.floorOff=cl(GT.floorOff+d,0,1.4);RIG.position.y-=d;worldPoses();try{localStorage.hh_h=HGT.h}catch(e){}showMsg(d>0?'Lower':'Higher')}else if(Math.abs(ay)<.3)HGT.armed=true;
 const was0=GT.col[0],was1=GT.col[1];
 gtStep(dt,HEADW,HANDW);worldPoses();
 // visible hands sit where the hands stopped against surfaces
@@ -71,7 +73,7 @@ for(let i=0;i<2;i++){const now=GT.col[i],was=i?was1:was0;if(now&&!was){const v=M
 P.x=HEADW.x;P.z=HEADW.z;
 // trigger: start / restart
 const tr=IN.hand[1].trig>.75&&IN.hand[1].pt<=.75;
-if(!started&&tr){GT.floorOff=cl(IN.hp.y-1.12,0,.75);started=true;running=true;BRD.m.visible=false;showMsg('Day 1 · get ready for nightfall');snd.buy()}
+if(!started&&tr){GT.floorOff=cl(IN.hp.y-HGT.h,0,1.4);started=true;running=true;BRD.m.visible=false;showMsg('Day 1 · get ready for nightfall');snd.buy()}
 else if(over&&tr){resetGame();BRD.m.visible=false}
 if(BRD.m.visible)placeFront(BRD.m,2.1,-.05,false);
 if(msgT>0){msgT-=dt;MSG.m.visible=true;MSG.m.material.opacity=Math.min(1,msgT/.6);placeFront(MSG.m,1.7,-.12,false)}else MSG.m.visible=false;
@@ -95,10 +97,11 @@ for(const L of'LR'){if(cap(B['arm'+L],B['hand'+L],r[2]))return 1;if(!e.t.fly&&(c
 function combat(dt){if(!VM.visible){bInit=false;return}bladeW(_bb,_bt);if(!bInit){_lb.copy(_bb);_lt.copy(_bt);bInit=true}
 const sp=_tv.copy(_bt).sub(_lt).length()/Math.max(dt,1e-3);
 for(const e of E)if(e.hc>0)e.hc-=dt;
+if(sp<=1.6)for(const e of E)if(e.bin&&!(bladeIn(e,_bb,_bt)))e.bin=0;
 if(sp>1.6&&running&&!over){_m0.copy(_lb).add(_bb).multiplyScalar(.5);_m1.copy(_lt).add(_bt).multiplyScalar(.5);
-for(const e of [...E]){if(e.hc>0)continue;const dx=e.x-_bt.x,dz=e.z-_bt.z;if(dx*dx+dz*dz>10)continue;
- const h=bladeIn(e,_bb,_bt)||bladeIn(e,_m0,_m1)||bladeIn(e,_lt,_bt);if(!h)continue;
- const k=cl(sp/3.2,.7,1.6)*(h===2?1.5:1);e.hc=.32;hit(e,Math.round(WD[wi].dmg*k*10)/10,_tv.x,_tv.z);buzz(1,.35+.45*cl(sp/6,0,1),h===2?70:45)}}
+for(const e of [...E]){const dx=e.x-_bt.x,dz=e.z-_bt.z;if(dx*dx+dz*dz>10){e.bin=0;continue}
+ const h=bladeIn(e,_bb,_bt)||bladeIn(e,_m0,_m1)||bladeIn(e,_lt,_bt),was=e.bin;e.bin=h?1:0;if(!h||was||e.hc>0)continue;
+ const k=cl(sp/4,.6,1.25)*(h===2?1.5:1);e.hc=.45;hit(e,Math.round(WD[wi].dmg*k*10)/10,_tv.x,_tv.z);buzz(1,.35+.45*cl(sp/6,0,1),h===2?70:45)}}
 // wrist shop: tap a button with the blade tip
 wHot=-1;const lp=WR.m.worldToLocal(_wa.copy(_bt));
 if(Math.abs(lp.z)<.03&&Math.abs(lp.x)<.06&&Math.abs(lp.y)<.048){const px=lp.x*4571+256,py=200-lp.y*4571;WBT.forEach((b,j)=>{if(px>b.x&&px<b.x+b.w&&py>b.y&&py<b.y+b.h)wHot=j})}

@@ -9,6 +9,7 @@ A WebXR survival game for Meta Quest 3. Defend a log cabin on a hill from goblin
 - **Move:** Gorilla Tag style. Push off the ground, walls, rocks and trees with your hands. You can climb the cabin.
 - **Fight:** swing the knife in your right hand for real. Faster swings hit harder, and head hits do extra damage.
 - **Turn:** right thumbstick snap turn.
+- **Height:** left thumbstick up/down makes you taller or shorter (remembered next time).
 - **Wrist panel:** look at the back of your left wrist to see health, hut, gold and time. Tap a shop button with your blade tip to buy.
 - **Start / restart:** right trigger.
 

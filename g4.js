@@ -6,7 +6,7 @@ const E=[],Cp=[];
 const C_ICH=lc(0x2a0904),C_ICH2=lc(0x1a1028),smokeC=new COL(),dustC=new COL(),_ic=new COL(),_fs=new COL(),_ev=new V3(),_ec=new COL();
 const msg=t=>showMsg(t);
 function spawn(){let t=CT[0],k=rnd();if(night>=3&&k<.25)t=CT[2];else if(night>=2&&k<.25+.05*night)t=CT[1];const o=mkCreature(t),a=rnd()*6.283;S.add(o.mesh);
-const e=Object.assign(o,{t,s:t.s,hp:t.hp,f:0,x:Math.cos(a)*70,z:Math.sin(a)*70,cd:1,aw:0,sk:0,st:0,kx:0,kz:0,ph:rnd()*6,bt:rnd()*9,v:.85+rnd()*.3,mvA:0,look:0,ls:0,yaw:a+Math.PI,hc:0,fly:0});
+const e=Object.assign(o,{t,s:t.s,hp:t.hp,f:0,x:Math.cos(a)*70,z:Math.sin(a)*70,cd:1,aw:0,sk:0,st:0,kx:0,kz:0,ph:rnd()*6,bt:rnd()*9,v:.85+rnd()*.3,mvA:0,look:0,ls:0,yaw:a+Math.PI,hc:0,fly:0,bin:0});
 E.push(e);if(rnd()<.5)snd.grr(e)}
 function rmE(e){S.remove(e.mesh);(POOL[e.t.n]||(POOL[e.t.n]=[])).push(e)}
 function kill(e){E.splice(E.indexOf(e),1);Cp.push({e,t:0,dir:rnd()<.5?1:-1});gold+=e.t.g;kills++;snd.die(e);e.eyeOn=0}
