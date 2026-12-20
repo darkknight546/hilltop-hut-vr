@@ -6,11 +6,10 @@ const E=[],C_ICH=lc(0x2a0904),smokeC=new COL(),dustC=new COL(),_ic=new COL(),_fs
 const msg=t=>showMsg(t);
 function rmE(e){if(e.mesh.parent)e.mesh.parent.remove(e.mesh);(POOL[e.t.n]||(POOL[e.t.n]=[])).push(e)}
 // knife hits: grey ones go down (ragdoll), pale things burst into smoke
-function hit(e,d,dx,dz){if(e.kind==='pale'){hitPale(e);return}e.hp-=d;e.f=1;e.st=.3;e.aw=0;snd.hit(e);
+function hit(e,d,dx,dz){if(e.dying!=null)return;if(e.kind==='pale'){snd.scream({x:e.x,z:e.z,y:e.mesh.position.y+1.7},.75);hitPale(e);return}e.f=1;e.st=.3;e.aw=0;snd.stab(e);
  const dd=Math.hypot(dx,dz)||1,y=e.mesh.position.y+(e.mode==='crawl'?.25:e.mode==='climb'?.7:1.1),ic=_ic.copy(C_ICH).multiplyScalar(.3+.7*dayL+.6*insF);
  for(let i=0;i<12;i++)emit(0,GLOW,e.x,y,e.z,(rnd()-.5)*2.4+dx/dd*1.6,rnd()*2.4,(rnd()-.5)*2.4+dz/dd*1.6,.7,.09+rnd()*.06,ic,0,2);
- if(e.hp<=0){snd.die(e);const k=CRAWL.indexOf(e);if(k>=0)CRAWL.splice(k,1);if(KN.e===e){KN.e=null;KN.st='wait';KN.t=15+rnd()*10}ragdoll(e,dx/dd*2.2,dz/dd*2.2);
-  msg(e.revived?'Dead. For real this time.':'Got it · drag the body to the dumpster out back')}}
+ snd.scream({x:e.x,z:e.z,y:e.mesh.position.y+(e.mode==='crawl'?.35:1.35)});dying(e,dx/dd*2.2,dz/dd*2.2)}
 function hurtP(d){if(!running||over)return;P.hp-=d;dmgFx=1;snd.hurt();buzz(0,.9,150);buzz(1,.9,150);if(P.hp<=0){P.hp=0;end('YOU DIED')}}
 function buy(i){if(!running||over)return;
  if(i==3){if(money<15)return msg('Need $15');if(P.hp>=100)return msg("You're not hurt");money-=15;P.hp=Math.min(100,P.hp+50);msg('Wounds bound');snd.buy()}}
@@ -57,11 +56,11 @@ if(AC&&INS<=55){hbT-=dt;if(P.hp<35&&hbT<=0){hbT=.45+.7*P.hp/35;snd.heart();buzz(
 let lastT=-1,pvA=0;
 function preview(dt){pvA+=dt*.04;const r=15,x=Math.sin(pvA)*r,z=Math.cos(pvA)*r+2;RIG.position.set(x,H(x,z)+2.2,z);RIG.quaternion.identity();C.position.set(0,0,0);C.lookAt(0,hy+1.6,0);
 P.x=x;P.z=z;HEADW.copy(RIG.position);C.getWorldQuaternion(HEADQ)}
-function simFrame(dt){readInput(null);playerStep(dt);if(running&&!over)upd(dt);else{tcur+=dt;doorStep(dt);scareStep(dt)}world(dt);combat(dt);drawWrist()}
+function simFrame(dt){readInput(null);playerStep(dt);if(running&&!over)upd(dt);else{tcur+=dt;scareStep(dt)}world(dt);combat(dt);drawWrist()}
 function frame(t,xf){const dt=lastT<0?.014:Math.min(Math.max((t-lastT)/1000,.001),.05);lastT=t;if(!booted)return;
 const vr=XRS.on||SIM.on;
 if(vr){readInput(xf);playerStep(dt)}else preview(dt);
-if(running&&!over)upd(dt);else{tcur+=dt;doorStep(dt);scareStep(dt)}
+if(running&&!over)upd(dt);else{tcur+=dt;scareStep(dt)}
 world(dt);if(vr){combat(dt);drawWrist();C.position.copy(IN.hp);C.quaternion.copy(IN.hq)}
 cullAll();if(!key.shadow.autoUpdate)key.shadow.needsUpdate=(fno%3===0);fno++;
 syncUI();retroRender()}

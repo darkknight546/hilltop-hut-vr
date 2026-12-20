@@ -5,8 +5,8 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
 canvas{display:block}
-#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#0008 0%,#000d 80%)}
-#ov>div{max-width:520px}
+#ov{position:fixed;inset:0;display:flex;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;overflow-y:auto;background:radial-gradient(ellipse at center,#0008 0%,#000d 80%)}
+#ov>div{max-width:520px;margin:auto 0}
 h1{margin:0 0 10px;font:700 44px Georgia,'Times New Roman',serif;letter-spacing:3px;color:#c0170f;text-shadow:3px 3px 0 #000}
 p{line-height:1.5;margin:8px 0;opacity:.92}
 ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width:440px;opacity:.9}
@@ -17,11 +17,11 @@ ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width
 </style></head><body>
 <div id="ov"><div>
 <h1>CABIN FEVER</h1>
-<p>Every night something knocks on the cabin's windows and door. Stab the one it's knocking on with your rusty knife and it bursts in to fight you. Guess wrong twice and it cuts your generator.</p>
+<p>Every night something knocks on one of the cabin's windows or its door, and it stays there knocking. Listen, unbolt the one you think it's at and open it: guess right and it's right there. Guess wrong and it runs round to another one; guess wrong twice and it cuts your generator.</p>
 <ul>
 <li><b>Move like Gorilla Tag:</b> push off the ground, walls, rocks and trees with your hands.</li>
 <li><b>A / X:</b> draw or put away your knife (in that hand). Swing it for real.</li>
-<li><b>Grip:</b> open and close the door, yank the generator's pull cord, grab and drag bodies to the dumpster.</li>
+<li><b>Grip:</b> slide the bolts, push or pull the door by its knob, lift a window by its bottom rail, yank the generator's cord, drag bodies to the dumpster.</li>
 <li><b>B:</b> build menu. Point and pull the trigger to choose; pull the trigger twice to place.</li>
 <li><b>Right stick:</b> turn. <b>Left wrist:</b> health, sanity, money, power and warnings.</li>
 <li>Staying outside at night eats at your mind. Don't let the meter fill.</li>
@@ -37,6 +37,7 @@ ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width
 <script src="g3.js"></script>
 <script src="phys.js"></script>
 <script src="vr.js"></script>
+<script src="cabin.js"></script>
 <script src="horror.js"></script>
 <script src="post.js"></script>
 <script src="g4.js"></script>

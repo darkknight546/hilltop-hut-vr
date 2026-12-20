@@ -24,7 +24,7 @@ for(const [ra,rb,ry0,ry1] of rs){if(rb-ra<.02||ry1-ry0<.02)continue;if(axis==='x
 function buildPhys(){
 const b=hy;// hut floor level
 // log walls with the real door / window openings (hands, blades and your head fit through the windows)
-const OPF=[{a:-.66,b:.66,y0:-1,y1:2.1},{a:-2.3,b:-1.3,y0:1.2,y1:2.1}],OPB=[{a:-.5,b:.5,y0:1.2,y1:2.1}],OPR=[{a:-.5,b:.5,y0:1.35,y1:2.25}];
+const OPF=[{a:-.66,b:.66,y0:-1,y1:2.1},{a:-2.3,b:-1.3,y0:.6,y1:1.6}],OPB=[{a:-.5,b:.5,y0:.6,y1:1.6}],OPR=[{a:-.5,b:.5,y0:.6,y1:1.6}];
 addWall('x',2.35,-3.15,3.15,-.05,3.3,OPF,.17,b);addWall('x',-2.35,-3.15,3.15,-.05,3.3,OPB,.17,b);addWall('z',2.85,-2.65,2.65,-.05,3.15,OPR,.17,b);addWall('z',-2.85,-2.65,2.65,-.05,3.15,[],.17,b);
 addAB(-3.05,b-.32,-2.6,3.05,b+.08,2.6);// floor + foundation
 // roof slabs, ridge, gables, chimney
@@ -38,7 +38,7 @@ addAB(-2.75,b,-.15,-2.1,b+.85,.17);addAB(-2.75,b,1.03,-2.1,b+.85,1.35);addAB(-2.
 addAB(-2.68,b,-2.22,-1.68,b+.52,-.44);addAB(-2.68,b,-2.2,-1.68,b+.9,-2.12);// bed + headboard
 addAB(.87,b+.75,-1.73,2.13,b+.81,-.87);for(const [x,z] of[[.94,-1.64],[2.06,-1.64],[.94,-.96],[2.06,-.96]])addCyl(x,b,z,.045,.76);// table
 for(const [x,z] of[[.72,-1.25],[1.55,-.55]])addCyl(x,b,z,.2,.48);// stools
-addAB(1.83,b,1.35,2.67,b+.52,1.89);addCyl(2.32,b,-1.9,.31,.8);addAB(-.95,b+1.53,-2.23,.95,b+1.57,-1.93);// chest, barrel, shelf
+addAB(1.83,b,1.35,2.67,b+.52,1.89);addCyl(2.32,b,-1.9,.31,.8);addAB(.77,b+1.53,-2.23,2.07,b+1.57,-1.93);// chest, barrel, shelf
 addAB(-2.4,b,1.6,-1.95,b+.38,2.1);addAB(3.25,b,-1.98,4.42,b+.78,-.52);// woodpiles
 // trees, rocks, logs, stumps recorded while the world was generated
 for(const [x,y,z,r,h] of TRK)addCyl(x,y-.3,z,r,h*.72+.3);
@@ -71,15 +71,15 @@ function gtStep(dt,head,hand){const g=GT;
 for(let i=0;i<2;i++){_cur[i].copy(hand[i]);const d=_cur[i].distanceTo(head);if(d>g.ARM)_cur[i].sub(head).multiplyScalar(g.ARM/d).add(head)}
 if(!g.init){g.last[0].copy(_cur[0]);g.last[1].copy(_cur[1]);g.lastRig.copy(RIG.position);g.gy=-1e9;g.init=true}
 const col=g.col;col[0]=col[1]=false;_first[0].set(0,0,0);_first[1].set(0,0,0);
-for(let i=0;i<2;i++){_g3.copy(_cur[i]).sub(g.last[i]);_g3.y-=2*9.8*dt*dt;
+PQ=1;for(let i=0;i<2;i++){if(GHOLD[i])continue;_g3.copy(_cur[i]).sub(g.last[i]);_g3.y-=2*9.8*dt*dt;
  if(iCast(g.last[i],g.RH,_g3,true,_c1)){if(g.was[i])_first[i].copy(g.last[i]).sub(_cur[i]);else _first[i].copy(_c1.pos).sub(_cur[i]);g.vel.set(0,0,0);col[i]=true}}
-const both=(col[0]||g.was[0])&&(col[1]||g.was[1]);
+PQ=0;const both=(col[0]||g.was[0])&&(col[1]||g.was[1]);
 const mv=_g4.copy(_first[0]).add(_first[1]);if(both)mv.multiplyScalar(.5);
 // the head may not be pushed into geometry
 if(mv.lengthSq()>0){if(hCast(head,mv,g.RHEAD,_c1)){mv.copy(_c1.pos).sub(head)}}
 RIG.position.add(mv);head.add(mv);for(let i=0;i<2;i++)_cur[i].add(mv);
 // final hand positions: hands stop at surfaces (these are what you see)
-for(let i=0;i<2;i++){_g3.copy(_cur[i]).sub(g.last[i]);if(iCast(g.last[i],g.RH,_g3,!both,_c1)){g.last[i].copy(_c1.pos);col[i]=true}else g.last[i].copy(_cur[i])}
+PQ=1;for(let i=0;i<2;i++){_g3.copy(_cur[i]).sub(g.last[i]);if(!GHOLD[i]&&iCast(g.last[i],g.RH,_g3,!both,_c1)){g.last[i].copy(_c1.pos);col[i]=true}else g.last[i].copy(_cur[i])}PQ=0;
 // velocity history -> launch speed when pushing off
 const cv=_g3.copy(RIG.position).sub(g.lastRig).multiplyScalar(1/Math.max(dt,1e-3));g.hi=(g.hi+1)%g.HN;g.avg.addScaledVector(g.hist[g.hi],-1/g.HN).addScaledVector(cv,1/g.HN);g.hist[g.hi].copy(cv);
 if(col[0]||col[1]){const sp=g.avg.length();if(sp>g.VLIM)g.vel.copy(g.avg).multiplyScalar(sp*g.JMUL>g.JMAX?g.JMAX/sp:g.JMUL)}
@@ -106,10 +106,11 @@ g.was[0]=col[0];g.was[1]=col[1];g.lastRig.copy(RIG.position);if(g.grounded)g.air
 const _q1=new THREE.Quaternion(),_ya=new V3(0,1,0);
 function rigTurn(a,head){_q1.setFromAxisAngle(_ya,a);_g1.copy(RIG.position).sub(head).applyQuaternion(_q1);RIG.position.copy(head).add(_g1);RIG.quaternion.premultiply(_q1);
 for(let i=0;i<2;i++)GT.last[i].sub(head).applyQuaternion(_q1).add(head);GT.vel.applyQuaternion(_q1);GT.lastRig.copy(RIG.position)}
-// moving / breakable parts: the door blocks you only while shut, window glass only until it's smashed
-let DOORA=0;// door swing angle (0 shut .. 1.6 open)
+// moving parts: the door (a box swinging round its hinge; once unbolted your hands pass into it so they can push it), the window sashes
+let DOORA=0,PQ=0;const GHOLD=[false,false];// DOORA mirrors DR.a; PQ=1 while casting hands; GHOLD: hand i is holding something
 function physYard(){
- phAdd((x,y,z)=>DOORA<.3?sdBox(x+.01,y-(hy+1.03),z-2.35,.6,1.03,.05):9,-.7,2.2,.7,2.5);
- for(const g of GLASS){const X=g.axis==='x';phAdd((x,y,z)=>g.ok?sdBox(x-g.c.x,y-g.c.y,z-g.c.z,X?g.w/2:.03,g.h/2,X?.03:g.w/2):9,g.c.x-1,g.c.z-1,g.c.x+1,g.c.z+1)}
+ phAdd((x,y,z)=>{if(PQ&&DR.lk<.5)return 9;const a=DR.a,c=Math.cos(a),s=Math.sin(a),px=x+.6,pz=z-2.35;return sdBox(px*c+pz*s-.59,y-(hy+1.07),-px*s+pz*c,.59,1.0,.035)},-1.85,2.2,.7,3.65);
+ for(const W of WIN){const X=W.axis==='x',oz=W.oz,q=W.h/4,hw=W.w/2;phAdd((x,y,z)=>{const dx=x-W.c.x,dz=z-W.c.z,lx=X?dx:-dz,lz=X?dz:dx,ly=y-W.c.y;
+  return Math.min(sdBox(lx,ly-q,lz-oz*.022,hw,q+.012,.024),sdBox(lx,ly+q-W.lift,lz+oz*.022,hw,q+.012,.024))},W.c.x-.8,W.c.z-.8,W.c.x+.8,W.c.z+.8)}
  const gp=GEN.p;phAdd((x,y,z)=>sdBox(x-gp.x,y-(gp.y+.35),z-gp.z,.48,.36,.3),gp.x-.6,gp.z-.4,gp.x+.6,gp.z+.4);
  const dp=DUMP.p;phAdd((x,y,z)=>sdBox(x-dp.x,y-(dp.y+.53),z-dp.z,1.0,.53,.66),dp.x-1.1,dp.z-.8,dp.x+1.1,dp.z+.8)}

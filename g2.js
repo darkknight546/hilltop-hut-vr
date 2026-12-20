@@ -219,18 +219,20 @@ function chink(axis,fixed,a,b,top,ops){let rs=[[a,b,0,top]];for(const o of ops)r
 function winFrame(axis,fixed,o,sill){const t=.09,X=axis==='x',L=o.b-o.a,m=(o.a+o.b)/2,h=o.y1-o.y0,dp=.44;
 const P=(w,hh,d,cx,cy,mat)=>{const g=boxG(X?w:d,hh,X?d:w,1.2);if(!X){const uv=g.attributes.uv;}g.translate(X?cx:fixed,cy,X?fixed:cx);addB(mat||mWoodD,g)};
 P(t,h,dp,o.a-t/2,o.y0+h/2);P(t,h,dp,o.b+t/2,o.y0+h/2);P(L+2*t,t*1.2,dp,m,o.y1+t*.6);if(sill)P(L+2*t+.06,.07,dp+.14,m,o.y0-.035)}
-function shutter(axis,out,c,y0,side){const X=axis==='x',ang=(X?-side:side)*.35*Math.sign(out),M=new THREE.Matrix4().compose(new V3(X?c:out,y0+.45,X?out:c),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ang,0)),new V3(1,1,1));
-const g=boxG(X?.5:.045,.9,X?.045:.5,1.2);g.translate(X?side*.25:0,0,X?0:side*.25);addB(mWoodD,g.applyMatrix4(M));
-for(const yy of[-.3,.3]){const b=boxG(X?.46:.05,.06,X?.05:.46,1);b.translate(X?side*.25:out>0?.04:-.04,yy,X?(out>0?.04:-.04):side*.25);addB(mWoodD,b.applyMatrix4(M))}}
-let DOOR,LANT,HL,FL,HEARTH;
+function shutter(axis,out,c,y0,side){const X=axis==='x',ang=(X?-side:side)*.35*Math.sign(out),M=new THREE.Matrix4().compose(new V3(X?c:out,y0+.5,X?out:c),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,ang,0)),new V3(1,1,1));
+const g=boxG(X?.5:.045,1.0,X?.045:.5,1.2);g.translate(X?side*.25:0,0,X?0:side*.25);addB(mWoodD,g.applyMatrix4(M));
+for(const yy of[-.34,.34]){const b=boxG(X?.46:.05,.06,X?.05:.46,1);b.translate(X?side*.25:out>0?.04:-.04,yy,X?(out>0?.04:-.04):side*.25);addB(mWoodD,b.applyMatrix4(M))}}
+let DOOR,DBOLT,LANT,HL,FL,HEARTH;
+// the door: a = swing angle (0 shut .. 1.75 wide open, outward), v = angular speed, lk = barrel bolt (0 drawn back .. 1 shot = locked)
+const DR={a:0,v:0,lk:0,held:-1};
 let OPF,OPB,OPR,OPL;
 function buildHut(){sseed(9001);
-OPF=[{a:-.62,b:.62,y0:0,y1:2.1},{a:-2.3,b:-1.3,y0:1.2,y1:2.1}],OPB=[{a:-.5,b:.5,y0:1.2,y1:2.1}],OPR=[{a:-.5,b:.5,y0:1.35,y1:2.25}],OPL=[{a:-.15,b:1.35,y0:-1,y1:9,in:1}];
+OPF=[{a:-.62,b:.62,y0:0,y1:2.1},{a:-2.3,b:-1.3,y0:.6,y1:1.6}],OPB=[{a:-.5,b:.5,y0:.6,y1:1.6}],OPR=[{a:-.5,b:.5,y0:.6,y1:1.6}],OPL=[{a:-.15,b:1.35,y0:-1,y1:9,in:1}];
 logWall('x',2.35,-3.15,3.15,.15,11,OPF);logWall('x',-2.35,-3.15,3.15,.15,11,OPB);logWall('z',2.85,-2.65,2.65,.3,10,OPR);logWall('z',-2.85,-2.65,2.65,.3,10,OPL);
 const lm=new THREE.Mesh(mergeG(LOGS),mLog),em=new THREE.Mesh(mergeG(ENDS),mEnd);for(const m of[lm,em]){m.castShadow=m.receiveShadow=true;m.layers.enable(1);HUT.add(m)}LOGS.length=0;ENDS.length=0;
 chink('x',2.35,-2.85,2.85,3.3,OPF);chink('x',-2.35,-2.85,2.85,3.3,OPB);chink('z',2.85,-2.35,2.35,3.15,OPR);chink('z',-2.85,-2.35,2.35,3.15,OPL);
 winFrame('x',2.35,OPF[0],0);winFrame('x',2.35,OPF[1],1);winFrame('x',-2.35,OPB[0],1);winFrame('z',2.85,OPR[0],1);
-shutter('x',2.6,-2.3,1.2,-1);shutter('x',2.6,-1.3,1.2,1);shutter('x',-2.6,-.5,1.2,-1);shutter('x',-2.6,.5,1.2,1);shutter('z',3.06,-.5,1.35,-1);shutter('z',3.06,.5,1.35,1);
+shutter('x',2.6,-2.3,.6,-1);shutter('x',2.6,-1.3,.6,1);shutter('x',-2.6,-.5,.6,-1);shutter('x',-2.6,.5,.6,1);shutter('z',3.06,-.5,.6,-1);shutter('z',3.06,.5,.6,1);
 // foundation, floor
 for(const s of[-1,1]){const a=boxG(6.6,.36,.5,1.5);a.translate(0,-.12,s*2.35);addB(mStone,a);const b=boxG(.5,.36,4.9,1.5);b.translate(s*2.85,-.12,0);addB(mStone,b)}
 const fl=boxG(5.55,.08,4.55,1.25);fl.translate(0,.04,0);addB(mWood,fl);
@@ -257,8 +259,8 @@ B(.06,.16,1.7,-2.64,.32,-1.32,mWoodD);B(.06,.16,1.7,-1.72,.32,-1.32,mWoodD);B(1,
 B(.9,.15,1.6,-2.18,.44,-1.32,mCloth(0xa08a5c));B(.96,.05,1.08,-2.18,.54,-.98,mCloth(0x5e2622));B(.5,.1,.3,-2.18,.56,-1.92,mCloth(0xd4c9b0));
 B(1.25,.06,.82,1.5,.78,-1.3);for(const [x,z] of[[.94,-1.64],[2.06,-1.64],[.94,-.96],[2.06,-.96]])B(.07,.75,.07,x,.375,z,mWoodD);
 for(const [x,z] of[[.72,-1.25],[1.55,-.55]]){const g=new THREE.CylinderGeometry(.2,.2,.05,14).toNonIndexed();g.translate(x,.46,z);addB(mWood,g);for(let k=0;k<3;k++){const a=k*2.09,l=new THREE.CylinderGeometry(.025,.03,.45,6).toNonIndexed();l.translate(x+Math.cos(a)*.13,.22,z+Math.sin(a)*.13);addB(mWoodD,l)}}
-B(1.9,.04,.3,0,1.55,-2.08);B(.05,.18,.25,-.85,1.45,-2.1,mWoodD);B(.05,.18,.25,.85,1.45,-2.1,mWoodD);
-const clay=MS({color:lc(0x8a5a3a),roughness:.8});for(let k=0;k<5;k++){const r=.06+srnd()*.04,h=.12+srnd()*.12,g=new THREE.CylinderGeometry(r*.75,r,h,12).toNonIndexed();g.translate(-.75+k*.37,1.57+h/2,-2.08);addB(k%2?clay:mIron,g)}
+B(1.3,.04,.3,1.42,1.55,-2.08);B(.05,.18,.25,.86,1.45,-2.1,mWoodD);B(.05,.18,.25,1.98,1.45,-2.1,mWoodD);
+const clay=MS({color:lc(0x8a5a3a),roughness:.8});for(let k=0;k<5;k++){const r=.06+srnd()*.04,h=.12+srnd()*.12,g=new THREE.CylinderGeometry(r*.75,r,h,12).toNonIndexed();g.translate(.9+k*.26,1.57+h/2,-2.08);addB(k%2?clay:mIron,g)}
 B(.8,.42,.5,2.25,.21,1.62);B(.84,.1,.54,2.25,.47,1.62,mWoodD);for(const x of[2.0,2.5])B(.05,.5,.56,x,.26,1.62,mIron);
 const bp=[];for(let i=0;i<=8;i++){const t=i/8;bp.push(new THREE.Vector2(.26+.06*Math.sin(Math.PI*t),t*.8))}const bar=new THREE.LatheGeometry(bp,16).toNonIndexed();bar.translate(2.32,0,-1.9);addB(mWoodD,bar);
 for(const y of[.15,.65]){const g=new THREE.TorusGeometry(.29,.012,5,20).toNonIndexed();g.rotateX(Math.PI/2);g.translate(2.32,y,-1.9);addB(mIron,g)}
@@ -270,12 +272,19 @@ for(let k=0;k<3;k++){const g=new THREE.CylinderGeometry(.05,.05,.45,8).toNonInde
 for(let r=0;r<4;r++)for(let k=0;k<5-r;k++)addLog('z',3.42+k*.21+r*.105,-1.95,-.55,.1+r*.18,.095);
 flushB(HUT,true);
 const lm2=new THREE.Mesh(mergeG(LOGS.splice(0)),mLog),em2=new THREE.Mesh(mergeG(ENDS.splice(0)),mEnd);for(const m of[lm2,em2]){m.castShadow=m.receiveShadow=true;HUT.add(m)}
-// door
+// door: planks hung on the left, swinging OUT; an old mortise lock (brass knob, backplate, keyhole) on both faces, a barrel bolt inside
 DOOR=new THREE.Group();DOOR.position.set(-.6,0,2.35);HUT.add(DOOR);
-const dg=boxG(1.18,2.06,.06,1.2),duv=dg.attributes.uv;for(let i=0;i<duv.count;i++)duv.setXY(i,duv.getY(i),duv.getX(i));dg.translate(.59,1.04,0);
-const dw=[dg],di=[];for(const [w,h,x,y,rz] of[[1.08,.12,.59,.4,0],[1.08,.12,.59,1.7,0],[1.42,.1,.59,1.05,-.95]])dw.push(xf(boxG(w,h,.04,1.2),x,y,.05,0,0,rz));
-for(const y of[.4,1.7])di.push(xf(boxG(.42,.05,.015,1),.22,y,.075));di.push(xf(new THREE.TorusGeometry(.05,.009,6,14),1,1,.08),xf(new THREE.TorusGeometry(.05,.009,6,14),1,1,-.07));
-for(const [l,m] of[[dw,mWood],[di,mIron]]){const me=new THREE.Mesh(mergeG(l),m);me.castShadow=me.receiveShadow=true;me.layers.enable(1);DOOR.add(me)}
+const dg=boxG(1.18,2.0,.06,1.2),duv=dg.attributes.uv;for(let i=0;i<duv.count;i++)duv.setXY(i,duv.getY(i),duv.getX(i));dg.translate(.59,1.07,0);
+const dw=[dg],di=[],db=[];for(const [w,h,x,y,rz] of[[1.08,.12,.59,.42,0],[1.08,.12,.59,1.7,0],[1.42,.1,.59,1.06,-.95]])dw.push(xf(boxG(w,h,.04,1.2),x,y,.05,0,0,rz));
+for(const y of[.42,1.7])di.push(xf(boxG(.42,.05,.015,1),.22,y,.075));
+const kp=[[.016,0],[.016,.004],[.009,.009],[.009,.028],[.017,.034],[.025,.043],[.027,.052],[.024,.061],[.014,.068],[0,.07]].map(([r,y])=>new THREE.Vector2(r,y));
+for(const s_ of[1,-1]){const kn=new THREE.LatheGeometry(kp,8).toNonIndexed();kn.rotateX(s_*Math.PI/2);kn.translate(1.03,.86,s_*.033);db.push(kn,xf(boxG(.052,.2,.006,1),1.03,.8,s_*.033));
+ di.push(xf(boxG(.008,.022,.003,1),1.03,.753,s_*.0365),xf(new THREE.CylinderGeometry(.0068,.0068,.003,8).rotateX(Math.PI/2),1.03,.767,s_*.0365))}
+di.push(xf(boxG(.15,.034,.006,1),1.08,.7,-.033),xf(boxG(.018,.03,.016,1),1.02,.7,-.04),xf(boxG(.018,.03,.016,1),1.13,.7,-.04));
+const mBrassO=MS({map:TX.metal,roughnessMap:TX.metalR,color:lc(0xb08a4c),metalness:.45,roughness:.55});
+for(const [l,m] of[[dw,mWood],[di,mIron],[db,mBrassO]]){const me=new THREE.Mesh(mergeG(l),m);me.castShadow=me.receiveShadow=true;me.layers.enable(1);DOOR.add(me)}
+DBOLT=new THREE.Group();DBOLT.position.set(1.07,.7,-.045);DOOR.add(DBOLT);
+DBOLT.add(new THREE.Mesh(mergeG([new THREE.CylinderGeometry(.0075,.0075,.11,6).rotateZ(Math.PI/2),xf(new THREE.CylinderGeometry(.0065,.0065,.03,6).rotateX(Math.PI/2),0,0,-.015)]),mIron));
 // lantern
 LANT=new THREE.Group();LANT.position.set(-1.3,2.55,.2);HUT.add(LANT);
 const lg=[xf(new THREE.CylinderGeometry(.006,.006,.6,4),0,.42,0),xf(new THREE.ConeGeometry(.11,.09,4),0,.17,0,0,Math.PI/4,0),xf(boxG(.15,.03,.15,1),0,-.13,0)];
@@ -303,16 +312,23 @@ flushB(S,true);addCirc(4.6,1.4,.4);WL.push([FX-.8,FX+.8,FZ-.8,FZ+.8]);
 FL=new THREE.PointLight(0xff8a30,2.2,24,2);FL.position.set(FX,fy+.9,FZ);FL.shadow.mapSize.set(512,512);FL.shadow.camera.near=.3;FL.shadow.camera.far=24;FL.shadow.bias=-.004;FL.shadow.camera.layers.set(1);FL.shadow.autoUpdate=false;FL.castShadow=HQ;S.add(FL)}
 
 // ================= yard: window glass, the generator out back (powers the cabin light), the dumpster for bodies
-const GLASS=[],GEN={on:true,p:new V3(),hl:new V3(),q:0},DUMP={p:new V3(),hw:.95,hd:.58,h:1.05};let GENG,GENLAMP,GLOWB;
+const WIN=[],GEN={on:true,p:new V3(),hl:new V3(),q:0},DUMP={p:new V3(),hw:.95,hd:.58,h:1.05};let GENG,GENLAMP,GLOWB;
 const mGlass=MS({color:lc(0x23302a),roughness:.12,metalness:.2,transparent:true,opacity:.42,depthWrite:false}),mLampOn=MS({color:lc(0x203a10),emissive:lc(0x7dff4a),emissiveIntensity:1.4}),mLampOff=MS({color:lc(0x1a0606),roughness:.6});
 const mTank=MS({map:TX.metal,roughnessMap:TX.metalR,color:lc(0x6a2014),metalness:.45,roughness:1}),mEng=MS({map:TX.metal,roughnessMap:TX.metalR,color:lc(0x4a3e30),metalness:.6,roughness:1}),mDump=MS({map:TX.metal,roughnessMap:TX.metalR,color:lc(0x2e4a30),metalness:.5,roughness:1}),mBag=MS({color:lc(0x0c0c0d),roughness:.45}),mTrash=MS({color:lc(0x101310),roughness:.32,metalness:.15});
+// sash windows (front, back, side): a fixed upper sash and a lower sash you lift by its bottom rail; a little barrel bolt on that rail locks it
+function buildWindows(){for(const [axis,fixed,o] of[['x',2.35,OPF[1]],['x',-2.35,OPB[0]],['z',2.85,OPR[0]]]){const X=axis==='x',w=o.b-o.a,h=o.y1-o.y0,m=(o.a+o.b)/2,yc=o.y0+h/2,g=new THREE.Group();
+ g.position.set(X?m:fixed,hy+yc,X?fixed:m);if(!X)g.rotation.y=Math.PI/2;S.add(g);const oz=X?Math.sign(fixed):1,zi=-oz*.022,zo=oz*.022;
+ const sash=(y0,y1,z)=>{const hh=y1-y0,cy=(y0+y1)/2;return[xf(boxG(.045,hh,.04,1),-w/2+.0225,cy,z),xf(boxG(.045,hh,.04,1),w/2-.0225,cy,z),xf(boxG(w-.09,.05,.04,1),0,y0+.025,z),xf(boxG(w-.09,.04,.04,1),0,y1-.02,z),
+  xf(boxG(.016,hh-.09,.026,1),0,cy+.0025,z),xf(boxG(w-.09,.016,.026,1),0,cy+.0025,z)]};
+ const up=new THREE.Mesh(mergeG(sash(-.012,h/2,zo)),mWoodD),upg=new THREE.Mesh(boxG(w-.09,h/2-.08,.004,1),mGlass);upg.position.set(0,h/4+.008,zo);upg.renderOrder=2;
+ const lo=new THREE.Group(),lm=new THREE.Mesh(mergeG(sash(-h/2,.012,zi)),mWoodD),lg=new THREE.Mesh(boxG(w-.09,h/2-.08,.004,1),mGlass);lg.position.set(0,-h/4+.003,zi);lg.renderOrder=2;
+ const by=-h/2+.03,bz=zi-oz*.032,li=new THREE.Mesh(mergeG([xf(boxG(.05,.02,.024,1),-w/4,by,bz),xf(boxG(.05,.02,.024,1),w/4-.08,by,bz),xf(boxG(.1,.028,.006,1),w/2-.1,by,zi-oz*.023)]),mIron);
+ const bo=new THREE.Group();bo.add(new THREE.Mesh(mergeG([new THREE.CylinderGeometry(.006,.006,.075,6).rotateZ(Math.PI/2),xf(new THREE.CylinderGeometry(.0055,.0055,.026,6).rotateX(Math.PI/2),0,0,-oz*.013)]),mIron));
+ lo.add(lm,lg,li,bo);g.add(up,upg,lo);for(const mm of[up,lm])mm.receiveShadow=true;
+ const W={g,up,lo,bo,axis,fixed,o,oz,w,h,c:new V3(X?m:fixed,hy+yc,X?fixed:m),n:new V3(X?0:Math.sign(fixed),0,X?Math.sign(fixed):0),lift:0,max:h/2-.06,lk:1,bx0:w/2-.1,bx1:w/2-.03,by,bz,slam:0,rcd:0};
+ bo.position.set(W.bx1,by,bz);WIN.push(W)}}
 function buildYard(){sseed(4242);
-// dirty glass + window bars in each window (front, back, side); they can be smashed
-for(const [axis,fixed,o] of[['x',2.35,OPF[1]],['x',-2.35,OPB[0]],['z',2.85,OPR[0]]]){const X=axis==='x',w=o.b-o.a,h=o.y1-o.y0,m=(o.a+o.b)/2,yc=o.y0+h/2,g=new THREE.Group();
- g.position.set(X?m:fixed,hy+yc,X?fixed:m);if(!X)g.rotation.y=Math.PI/2;S.add(g);
- const pane=new THREE.Mesh(boxG(w,h,.012,1),mGlass);pane.renderOrder=2;g.add(pane);
- const bars=new THREE.Mesh(mergeG([boxG(.035,h,.04,1),boxG(w,.035,.04,1)]),mWoodD);bars.castShadow=true;g.add(bars);
- GLASS.push({g,pane,bars,ok:true,axis,fixed,o,c:new V3(X?m:fixed,hy+yc,X?fixed:m),n:new V3(X?0:Math.sign(fixed),0,X?Math.sign(fixed):0),w,h})}
+buildWindows();
 // generator behind the cabin
 const gx=1.75,gz=-4.05,gy=H(gx,gz);GENG=new THREE.Group();GENG.position.set(gx,gy,gz);S.add(GENG);GEN.p.set(gx,gy,gz);
 const fr=[],en=[],tk=[];

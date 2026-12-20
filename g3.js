@@ -57,7 +57,7 @@ const mRobe=MS({map:TX.robe,alphaTest:.5,side:THREE.DoubleSide,roughness:1,emiss
 const dRobe=depthMat(TX.robe);
 // creatures are pooled: re-using meshes/materials avoids GPU program deletion + recompiles (big hitches on phones)
 const POOL={};
-function mkCreature(t){const pl=POOL[t.n];if(pl&&pl.length){const o=pl.pop();o.mesh.rotation.set(0,0,0);o.mesh.scale.setScalar(o.sc);o.eyeOn=1;o.fr=0;o.mats[0].emissive.setRGB(0,0,0);
+function mkCreature(t){const pl=POOL[t.n];if(pl&&pl.length){const o=pl.pop();o.mesh.rotation.set(0,0,0);o.mesh.frustumCulled=true;o.dying=null;o.mesh.scale.setScalar(o.sc);o.eyeOn=1;o.fr=0;o.mats[0].emissive.setRGB(0,0,0);
 for(const b of o.mesh.skeleton.bones)b.rotation.set(0,0,0);return o}
 const T=TPL[t.n],bones=T.bones.map(b=>{const o=new THREE.Bone();o.position.fromArray(b.pos);return o});T.bones.forEach((b,i)=>{if(b.parent>=0)bones[b.parent].add(bones[i])});
 const bm=cMat(t.fly,t.tint,t.n),mesh=new THREE.SkinnedMesh(T.geo,bm);mesh.rotation.order='YXZ';mesh.add(bones[0]);mesh.bind(new THREE.Skeleton(bones));
@@ -74,6 +74,17 @@ else if(m==='knock'){legs(0,.08);B.hips.position.y=e.hipY-.03;R_(B.spine,.28,0,0
  const kp=e.kp||0;R_(B.armR,-2.15+.5*kp,0,.25);R_(B.foreR,-1.05+.55*kp,0,0);R_(B.handR,-.5,0,0);R_(B.armL,.08,0,-.05);R_(B.foreL,-.35,0,0);R_(B.handL,-.2,0,0)}
 else if(m==='reach'){legs(0,.32);B.hips.position.y=e.hipY-.1;R_(B.spine,.7,0,0);R_(B.chest,.25,0,0);R_(B.neck,-.75,0,0);R_(B.head,-.15+tw*.2,Math.sin(t*7)*.15,tw*.3);
  R_(B.armL,-1.55+.4*Math.sin(t*9),0,-.15);R_(B.armR,-1.55+.4*Math.sin(t*9+2.1),0,.15);R_(B.foreL,-.35-.3*Math.max(0,Math.sin(t*9+1)),0,0);R_(B.foreR,-.35-.3*Math.max(0,Math.sin(t*9+3)),0,0);R_(B.handL,-.4,0,0);R_(B.handR,-.4,0,0)}
+else if(m==='lunge'){// bent double, shoving head and arms in through the window you just opened
+ legs(0,.62);B.hips.position.y=e.hipY-.26;R_(B.spine,1.12,0,Math.sin(t*9)*.05);R_(B.chest,.42,0,0);R_(B.neck,-1.3,0,0);R_(B.head,-.25+tw*.2,Math.sin(t*7)*.2,tw*.3);
+ let ar=-1.45+.45*Math.sin(t*10),al=-1.45+.45*Math.sin(t*10+2);if(e.aw>0){const k=cl(e.aw/.45,0,1);ar=k<.6?lerp(-1.4,-2.6,k/.6):lerp(-2.6,-.7,(k-.6)/.4)}
+ R_(B.armL,al,0,-.2);R_(B.armR,ar,0,.2);R_(B.foreL,-.3,0,0);R_(B.foreR,-.3,0,0);R_(B.handL,-.5,0,0);R_(B.handR,-.5,0,0)}
+else if(m==='crouch'){// squatting at the generator, ripping at it
+ R_(B.thighL,-1.6,0,-.3);R_(B.thighR,-1.6,0,.3);R_(B.shinL,2.2);R_(B.shinR,2.2);R_(B.footL,-.5);R_(B.footR,-.5);B.hips.position.y=e.hipY*.45;
+ R_(B.spine,.7,0,0);R_(B.chest,.2,0,0);R_(B.neck,-.6,0,0);R_(B.head,-.1+tw*.2,0,tw*.3);const y=Math.sin(t*14);R_(B.armL,-1.0+.5*y,0,-.2);R_(B.armR,-1.0-.5*y,0,.2);R_(B.foreL,-.9,0,0);R_(B.foreR,-.9,0,0);R_(B.handL,-.4,0,0);R_(B.handR,-.4,0,0)}
+else if(m==='throe'){// death spasm: arched back, head thrown back screaming, arms flailing, knees going
+ const k=cl(1-(e.dying||0)/.85,0,1),j=()=>rnd()-.5;legs(0,.15+.6*k);B.hips.position.y=e.hipY*(1-.3*k);
+ R_(B.spine,-.35+j()*.25,j()*.2,j()*.3);R_(B.chest,-.2+j()*.2,0,j()*.2);R_(B.neck,-.5+j()*.3,0,0);R_(B.head,-.6+j()*.4,j()*.6,j()*.5);
+ R_(B.armL,-1.2+j()*1.6,0,-.5+j()*.6);R_(B.armR,-1.2+j()*1.6,0,.5+j()*.6);R_(B.foreL,-.8+j()*.8,0,0);R_(B.foreR,-.8+j()*.8,0,0);R_(B.handL,j(),0,0);R_(B.handR,j(),0,0)}
 else if(m==='climb'){// crouched on the window sill, reaching in at you
  R_(B.thighL,-1.75,0,-.28);R_(B.thighR,-1.75,0,.28);R_(B.shinL,2.3);R_(B.shinR,2.3);R_(B.footL,-.5);R_(B.footR,-.5);B.hips.position.y=e.hipY*.43;
  R_(B.spine,.5,0,Math.sin(t*1.3)*.05);R_(B.chest,.2,0,0);R_(B.neck,-.65,0,0);R_(B.head,-.2+tw*.2,Math.sin(t*6)*.18,tw*.35);
@@ -181,15 +192,49 @@ rpos[o]=r.x;rpos[o+1]=r.y;rpos[o+2]=r.z;rpos[o+3]=r.x+.08;rpos[o+4]=r.y+.85;rpos
 
 // ================= audio (procedural, positional)
 // night ambience + fire stay clean; every other effect goes through a crunchy lo-fi bus with a cheap PS1-style reverb
-let AC=null,NB,wg,lg,rg,fireG,insA=0,FXB=null,dragG=null,droneG=null,tinG=null,genG=null,genL=null;
-function pan(pp,y){const p=AC.createPanner(),f=AC.createBiquadFilter();p.panningModel=MOB?'equalpower':'HRTF';p.distanceModel='inverse';p.refDistance=pp.ref||4;p.rolloffFactor=1.3;
+let AC=null,NB,wg,lg,rg,fireG,insA=0,FXB=null,dragG=null,droneG=null,tinG=null,genG=null,genL=null,MUFF=900,SCR=[],KDR=[],KGL=[],SCRX=null;
+// procedural one-shots rendered into buffers at startup: a shrieking scream and knuckle knocks on wood / glass
+function prng(s){let a=(s*2654435761>>>0)||1;return()=>{a^=a<<13;a>>>=0;a^=a>>>17;a^=a<<5;a>>>=0;return a/4294967296}}
+function biq(f,q,sr){const w=2*Math.PI*f/sr,al=Math.sin(w)/(2*q),c=Math.cos(w),a0=1+al;return{b0:al/a0,b2:-al/a0,a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0}}
+function bp(F,x){const y=F.b0*x+F.b2*F.x2-F.a1*F.y1-F.a2*F.y2;F.x2=F.x1;F.x1=x;F.y2=F.y1;F.y1=y;return y}
+function mkScream(sr,seed){const r=prng(seed+11),dur=1.45+r()*.3,n=dur*sr|0,o=new Float32Array(n);
+ // shrill shriek that cracks and drops into a dying wail
+ const fA=560+r()*160,fB=1300+r()*400,crack=.55+r()*.12,vib=6.5+r()*2.5,rgh=72+r()*38,sub=r()<.5?.5:.66;
+ const FM=[[950+r()*200,5],[1500+r()*300,6],[2900+r()*300,7],[3700+r()*400,6]].map(([f,q])=>biq(f,q,sr)),FG=[.9,.8,1.2,.75];
+ const PR=biq(3100,1.3,sr);// ear-canal 'presence' band: what makes it piercing
+ let p1=0,p2=0,ps=0,j1=0,j2=0,nz=0;
+ for(let i=0;i<n;i++){const t=i/sr,u=t/dur;if(i%48===0){j1=(r()-.5)*.05;j2=(r()-.5)*.07}
+  const cu=Math.max(0,(u-crack)/(1-crack));// 0 while shrieking, then 0..1 as it dies
+  let f0=t<.05?fA+(fB-fA)*Math.pow(t/.05,.6):fB*(1+.06*Math.min(1,u/crack))*(1-.55*Math.pow(cu,.8));
+  f0*=1+(.035+.03*cu)*Math.sin(2*Math.PI*vib*t)+j1*(1+2*cu);
+  p1+=f0/sr;p1-=Math.floor(p1);p2+=f0*1.414*(1+j2)/sr;p2-=Math.floor(p2);ps+=f0*sub/sr;ps-=Math.floor(ps);
+  // harsh pulses (two voices a tritone apart) + a subharmonic growl that grows as it dies
+  const g1=(1-2*p1)+(p1<.08?(1-p1/.08)*1.2:0),g2=(1-2*p2)*(.55-.3*cu),gs=(ps<.5?1:-1)*(.3+.5*cu);
+  const am=1-(.55+.3*cu)*(.5+.5*Math.sin(2*Math.PI*(rgh-25*cu)*t+3*Math.sin(2*Math.PI*2.3*t)));// fast roughness: the 'scream' quality
+  nz+=(r()*2-1-nz)*.6;const src=(g1+g2+gs)*am+nz*(.5+.5*cu);
+  let y=0;for(let k=0;k<4;k++)y+=bp(FM[k],src)*FG[k];y+=bp(PR,y)*1.5;
+  const env=Math.min(1,t/.015)*(1-.35*cu)*(u>.82?Math.pow(Math.max(0,(1-u)/.18),1.2):1);
+  o[i]=Math.tanh(y*2.6)*env}
+ let mx=0;for(const v of o)mx=Math.max(mx,Math.abs(v));for(let i=0;i<n;i++)o[i]*=.95/(mx||1);return o}
+// a knuckle on a plank door (wood='1') or a pane of glass: a few ringing modes + the contact click
+function mkKnock(sr,glass,seed){const r=prng(seed*7+(glass?3:1)),n=(glass?.22:.3)*sr|0,o=new Float32Array(n);
+ const M=glass?[[610,.05,.45],[1330,.035,.75],[2470,.022,.7],[3980,.014,.5],[5600,.009,.3],[150,.035,.5]]
+  :[[104,.08,.6],[212,.07,.9],[338,.055,1],[520,.04,.85],[880,.028,.6],[1420,.014,.4],[2300,.006,.25]];
+ for(const [f0,dc,a] of M){const f=f0*(1+(r()-.5)*.1),aa=a*(.8+r()*.4);for(let i=0;i<n;i++){const t=i/sr;o[i]+=aa*Math.sin(2*Math.PI*f*t)*Math.exp(-t/dc)}}
+ const F=biq(glass?3200:1900,.8,sr),cl=(glass?.003:.005)*sr|0;for(let i=0;i<cl;i++)o[i]+=bp(F,r()*2-1)*(glass?1.6:1.8)*(1-i/cl);
+ const B=biq(glass?900:420,1.2,sr),bl=(glass?.03:.05)*sr|0;for(let i=0;i<bl;i++)o[i]+=bp(B,r()*2-1)*.55*Math.exp(-i/(bl*.3));
+ for(let i=0;i<Math.min(n,sr*.0015|0);i++)o[i]*=i/(sr*.0015);
+ let mx=0;for(const v of o)mx=Math.max(mx,Math.abs(v));for(let i=0;i<n;i++)o[i]*=.95/(mx||1);return o}
+function playB(b,node,t,rate,g){const s=AC.createBufferSource();s.buffer=b;s.playbackRate.value=rate||1;const gn=AC.createGain();gn.gain.value=g==null?1:g;s.connect(gn);gn.connect(node);s.start(t||0)}
+
+function pan(pp,y){const p=AC.createPanner(),f=AC.createBiquadFilter();p.panningModel=pp.clean||pp.cheap?'equalpower':'HRTF';p.distanceModel='inverse';p.refDistance=pp.ref||4;p.rolloffFactor=1.3;
 const py=y!=null?y:(pp.y!=null?pp.y:H(pp.x,pp.z)+1.2);if(p.positionX){p.positionX.value=pp.x;p.positionY.value=py;p.positionZ.value=pp.z}else p.setPosition(pp.x,py,pp.z);
-f.frequency.value=insA>.5&&!pp.inside?900:20000;p.connect(f);f.connect(pp.clean||!FXB?AC.destination:FXB);return p}
+f.frequency.value=insA>.5&&!pp.inside?MUFF:20000;p.connect(f);f.connect(pp.clean||!FXB?AC.destination:FXB);return p}
 const _lf=new V3(),_lu=new V3();
 function LST(){if(!AC)return;const L=AC.listener;_lf.set(0,0,-1).applyQuaternion(HEADQ);_lu.set(0,1,0).applyQuaternion(HEADQ);
 if(L.positionX){L.positionX.value=HEADW.x;L.positionY.value=HEADW.y;L.positionZ.value=HEADW.z;L.forwardX.value=_lf.x;L.forwardY.value=_lf.y;L.forwardZ.value=_lf.z;L.upX.value=_lu.x;L.upY.value=_lu.y;L.upZ.value=_lu.z}
 else{L.setPosition(HEADW.x,HEADW.y,HEADW.z);L.setOrientation(_lf.x,_lf.y,_lf.z,_lu.x,_lu.y,_lu.z)}}
-const outN=pp=>pp?pan(pp):(FXB||AC.destination);
+const outN=p=>p?(p.connect?p:pan(p)):(FXB||AC.destination),pp=p=>!AC?null:p&&!p.connect?pan(p):p;
 function nz(f0,f1,q,v,dur,type,pp,dl){if(!AC)return;const t0=AC.currentTime+(dl||0),s=AC.createBufferSource();s.buffer=NB;const f=AC.createBiquadFilter();f.type=type||'bandpass';f.Q.value=q;f.frequency.setValueAtTime(f0,t0);f.frequency.exponentialRampToValueAtTime(f1,t0+dur);
 const g=AC.createGain();g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);s.connect(f);f.connect(g);g.connect(outN(pp));s.start(t0,rnd());s.stop(t0+dur+.05)}
 function tn(f0,f1,v,dur,type,pp,dl){if(!AC)return;const t0=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f1,t0+dur);
@@ -199,6 +244,10 @@ function nzh(f,q,v,dur,type,pp,dl,fall){if(!AC)return;const t0=AC.currentTime+(d
 const g=AC.createGain();g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(v,t0+dur*.25);g.gain.linearRampToValueAtTime(v*.7,t0+dur*.7);g.gain.linearRampToValueAtTime(.0001,t0+dur);s.connect(fl);fl.connect(g);g.connect(outN(pp));s.start(t0,rnd());s.stop(t0+dur+.05)}
 function audio(){if(AC){if(AC.state!=='running')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
 const n=AC.sampleRate*2;NB=AC.createBuffer(1,n,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<n;i++)d[i]=rnd()*2-1;
+// knuckle knocks now, the screams a moment later (they take a few hundred ms to synthesize); a scream file of your own (sfx/scream.mp3) replaces them
+const mkB=a=>{const b=AC.createBuffer(1,a.length,AC.sampleRate);b.getChannelData(0).set(a);return b};KDR=[0,1,2].map(k=>mkB(mkKnock(AC.sampleRate,0,k)));KGL=[0,1,2].map(k=>mkB(mkKnock(AC.sampleRate,1,k)));
+[0,1,2].forEach(k=>setTimeout(()=>SCR.push(mkB(mkScream(AC.sampleRate,k))),400+k*350));
+fetch('sfx/scream.mp3').then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&AC.decodeAudioData(b)).then(x=>{if(x)SCRX=x}).catch(()=>{});
 // lo-fi bus: drive + coarse amplitude steps (crunch) + dull top end + short grimy reverb
 FXB=AC.createGain();const sh=AC.createWaveShaper(),cu=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1,y=Math.tanh(x*1.8)/Math.tanh(1.8);cu[i]=Math.round(y*40)/40}sh.curve=cu;
 const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;lp.Q.value=.4;FXB.connect(sh);sh.connect(lp);lp.connect(AC.destination);
@@ -215,36 +264,47 @@ tinG=AC.createGain();tinG.gain.value=0;{const os=AC.createOscillator();os.freque
 genG=AC.createGain();genG.gain.value=0;{const e1=AC.createOscillator(),e2=AC.createOscillator(),am=AC.createOscillator(),amg=AC.createGain(),gl=AC.createBiquadFilter();e1.type='sawtooth';e1.frequency.value=47;e2.type='square';e2.frequency.value=94.5;
  gl.type='lowpass';gl.frequency.value=420;am.frequency.value=11.5;amg.gain.value=.35;am.connect(amg);const vg=AC.createGain();vg.gain.value=.6;amg.connect(vg.gain);e1.connect(gl);e2.connect(gl);gl.connect(vg);vg.connect(genG);
  const r=AC.createBufferSource();r.buffer=NB;r.loop=true;const rf=AC.createBiquadFilter();rf.type='bandpass';rf.frequency.value=180;rf.Q.value=1.2;const rgn=AC.createGain();rgn.gain.value=.35;r.connect(rf);rf.connect(rgn);rgn.connect(genG);
- genL=pan({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.4,ref:2.5});genG.connect(genL);e1.start();e2.start();am.start();r.start(0,.9)}}
+ genL=pan({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.4,ref:1.4,cheap:1});genG.connect(genL);e1.start();e2.start();am.start();r.start(0,.9)}}
 // ---- the sound library: grimy, lo-fi, Puppet Combo-ish horror (night ambience + fire keep their original sound)
 const snd={wood:v=>{v=v||.4;nz(260,110,.9,.22*v+.06,.12,'lowpass');tn(85,52,.1*v+.03,.1)},thunder:()=>{nz(160,30,.5,.8,3,'lowpass');nz(90,30,.5,.5,2,'lowpass',null,.3)},
-creak:p=>{for(let i=0;i<16;i++)tn(330+rnd()*90,250+rnd()*40,.045,.05+rnd()*.03,'sawtooth',p,i*.055+rnd()*.02);tn(150,92,.05,1.1,'sawtooth',p)},
+creak:p=>{const o=pp(p);for(let i=0;i<16;i++)tn(330+rnd()*90,250+rnd()*40,.045,.05+rnd()*.03,'sawtooth',o,i*.055+rnd()*.02);tn(150,92,.05,1.1,'sawtooth',o)},
 hand:v=>{v=v||.3;nz(500+300*v,160,.7,.04+.09*v,.08,'lowpass');nz(2600,1300,1.2,.012+.02*v,.05,'bandpass')},swish:()=>nz(700,2200,1.5,.12,.16),
-hit:p=>{nz(1100,240,2.4,.55,.15,'bandpass',p);tn(190,55,.3,.12,'sine',p);nz(3200,900,1.4,.16,.05,'highpass',p);nz(420,160,3,.25,.22,'bandpass',p,.05)},
+hit:p=>{const o=pp(p);nz(1100,240,2.4,.55,.15,'bandpass',o);tn(190,55,.3,.12,'sine',o);nz(3200,900,1.4,.16,.05,'highpass',o);nz(420,160,3,.25,.22,'bandpass',o,.05)},
+stab:p=>{const o=pp(p);nz(900,240,2.4,.35,.1,'bandpass',o);tn(160,55,.25,.1,'sine',o)},
+// the ear-piercing shriek when you stab one (cuts through walls)
+scream:(p,v)=>{if(!AC)return;const o=pan({x:p.x,z:p.z,y:p.y,inside:1,ref:5}),b=SCRX||(SCR.length?SCR[rnd()*SCR.length|0]:null);if(!b){snd.screech(o);snd.screech(o);return}playB(b,o,AC.currentTime+.01,SCRX?1:.93+rnd()*.14,(v||1)*1.3)},
 hurt:()=>{nz(900,300,3,.45,.28,'bandpass');tn(150,62,.28,.32,'sawtooth');nzh(5200,.4,.12,.25,'highpass')},
 buy:()=>{tn(150,92,.16,.12,'square');nz(2600,1800,4,.06,.09)},die:p=>{for(let i=0;i<7;i++)nz(700-i*60,300,6,.18,.12,'bandpass',p,i*.09);tn(110,45,.3,.9,'sawtooth',p);nz(300,80,1,.45,.3,'lowpass',p,.55)},
 owl:p=>{p.clean=1;tn(390,355,.09,.32,'sine',p);tn(400,350,.11,.55,'sine',p,.5);tn(395,345,.07,.35,'sine',p,1.15)},
 crow:p=>{for(let k=0;k<2+(rnd()*2|0);k++){nz(1500,850,5,.09,.22,'bandpass',p,k*.34);tn(620,430,.03,.2,'sawtooth',p,k*.34)}},
 howl:p=>{p.clean=1;tn(310,520,.05,1.2,'sine',p);tn(520,470,.06,1.8,'sine',p,1.15);tn(470,300,.05,1.4,'sine',p,2.9)},crack:()=>nz(2500,900,2,.06+rnd()*.06,.04,'bandpass',{x:FX,z:FZ,y:fy+.4,clean:1}),
-// the knocker
-knockDoor:p=>{for(let k=0;k<3;k++){tn(96,52,.7,.18,'sine',p,k*.32);nz(520,130,1.1,.55,.13,'lowpass',p,k*.32);nz(1600,700,2,.08,.05,'bandpass',p,k*.32)}},
-knockGlass:p=>{for(let k=0;k<3;k++){nz(3300,2300,7,.3,.05,'bandpass',p,k*.27);tn(1260,1190,.09,.13,'sine',p,k*.27);nz(700,300,2,.12,.06,'lowpass',p,k*.27)}},
-scratch:p=>{nzh(2300,9,.07,1.3,'bandpass',p,0,1700);nzh(1500,7,.05,.9,'bandpass',p,.5,2700)},breath:p=>{nzh(650,4,.1,.9,'bandpass',p,0,480);nzh(1000,3,.06,.7,'bandpass',p,1.05,760)},
-giggle:p=>{for(let k=0;k<5;k++){tn(640-k*22,560-k*22,.07,.09,'triangle',p,k*.13);nz(1300,900,8,.03,.08,'bandpass',p,k*.13)}},
-screech:p=>{tn(900,480,.32,.65,'sawtooth',p);tn(1350,690,.22,.6,'square',p);nz(2200,600,2,.45,.65,'bandpass',p);tn(70,40,.4,.4,'sine',p)},
+// the knocker: real-sounding knuckle knocks (sampled at startup), placed exactly at the door / window so you can tell which one
+knockDoor:p=>{const hits=[],n=2+(rnd()*3|0),slow=rnd()<.3;let t=0;for(let k=0;k<n;k++){hits.push(t+.03);t+=slow?.6+rnd()*.3:.19+rnd()*.1}if(!AC||!KDR.length)return{hits};
+ const o=pan(Object.assign({inside:1,ref:2.6},p)),t0=AC.currentTime;hits.forEach((h,k)=>playB(KDR[rnd()*KDR.length|0],o,t0+h,.92+rnd()*.14,(k===n-1?1.3:1.05)*(.85+rnd()*.25)));return{hits}},
+knockGlass:p=>{const hits=[],n=2+(rnd()*3|0),slow=rnd()<.3;let t=0;for(let k=0;k<n;k++){hits.push(t+.03);t+=slow?.55+rnd()*.3:.16+rnd()*.08}if(!AC||!KGL.length)return{hits};
+ const o=pan(Object.assign({inside:1,ref:2.6},p)),t0=AC.currentTime;hits.forEach((h,k)=>playB(KGL[rnd()*KGL.length|0],o,t0+h,.95+rnd()*.1,(k===n-1?1.1:.9)*(.85+rnd()*.25)));return{hits}},
+scratch:p=>{const o=pp(p);nzh(2300,9,.09,1.3,'bandpass',o,0,1700);nzh(1500,7,.07,.9,'bandpass',o,.5,2700)},breath:p=>{const o=pp(p);nzh(650,4,.12,.9,'bandpass',o,0,480);nzh(1000,3,.07,.7,'bandpass',o,1.05,760)},
+giggle:p=>{const o=pp(p);for(let k=0;k<5;k++){tn(640-k*22,560-k*22,.09,.09,'triangle',o,k*.13);nz(1300,900,8,.04,.08,'bandpass',o,k*.13)}},
+screech:p=>{const o=pp(p);tn(900,480,.32,.65,'sawtooth',o);tn(1350,690,.22,.6,'square',o);nz(2200,600,2,.45,.65,'bandpass',o);tn(70,40,.4,.4,'sine',o)},
 shatter:p=>{for(let i=0;i<12;i++)nz(3800+rnd()*3500,2200,9,.16,.05+rnd()*.2,'bandpass',p,rnd()*.3);nz(2200,500,1,.5,.35,'highpass',p);tn(120,60,.3,.15,'sine',p)},
-doorBurst:p=>{nz(420,80,1,1,.55,'lowpass',p);tn(70,32,.7,.45,'sine',p);nz(1800,500,2,.3,.2,'bandpass',p);snd.creak(p)},
-bang:p=>{tn(110,60,.5,.15,'sine',p);nz(480,150,1,.45,.12,'lowpass',p)},
+doorBurst:p=>{const o=pp(p);nz(420,80,1,1,.55,'lowpass',o);tn(70,32,.7,.45,'sine',o);nz(1800,500,2,.3,.2,'bandpass',o);snd.creak(o)},
+bang:p=>{const o=pp(p);tn(110,60,.5,.15,'sine',o);nz(480,150,1,.45,.12,'lowpass',o)},
+step:(p,v)=>{if(!AC)return;v=v||1;const o=pan({x:p.x,z:p.z,y:H(p.x,p.z)+.1,ref:2.2});nz(260,80,1,.55*v,.09,'lowpass',o);nz(1700,900,1.5,.08*v,.05,'bandpass',o)},
+clank:p=>{const o=pp(p);tn(380+rnd()*500,260,.12,.18,'square',o);nz(3000,1500,3,.22,.07,'bandpass',o);nz(500,200,1,.3,.1,'lowpass',o)},
+slam:p=>{const o=pp(p);nz(520,90,1,1,.35,'lowpass',o);tn(78,38,.8,.3,'sine',o);nz(2000,700,2,.22,.12,'bandpass',o)},
+bolt:(p,lock)=>{const o=pp(p);nzh(3000,4,.07,.12,'bandpass',o,0,2200);nz(2600,1400,4,.38,.05,'bandpass',o,.11);tn(lock?950:700,lock?600:480,.14,.05,'square',o,.11)},
+rattle:p=>{const o=pp(p);for(let k=0;k<3;k++)nz(1400+rnd()*600,700,3,.28,.04,'bandpass',o,k*.07);tn(150,90,.2,.08,'sine',o)},
+sash:p=>{const o=pp(p);nzh(800+rnd()*300,2,.1,.32,'bandpass',o,0,1250);nz(300,120,1,.12,.1,'lowpass',o,.25)},
 genCut:p=>{tn(85,38,.55,.35,'square',p);nz(650,90,1,.5,.3,'lowpass',p);tn(120,30,.25,1.4,'sawtooth',p,.1)},genPull:p=>nz(700,2600,2.2,.35,.28,'bandpass',p),
-genCough:p=>{for(let k=0;k<4;k++){tn(62,40,.32,.1,'square',p,k*.13);nz(320,100,1,.22,.1,'lowpass',p,k*.13)}},genStart:p=>{for(let k=0;k<7;k++)tn(55+k*3,42+k*3,.3,.1,'square',p,k*.09)},
-clang:p=>{for(const f of[212,337,521,790,1130])tn(f,f*.985,.12,1.5,'sine',p);nz(3000,700,1,.45,.25,'bandpass',p);tn(92,48,.55,.35,'sine',p)},
+genCough:p=>{const o=pp(p);for(let k=0;k<4;k++){tn(62,40,.2,.1,'square',o,k*.13);nz(320,100,1,.14,.1,'lowpass',o,k*.13)}},genStart:p=>{const o=pp(p);for(let k=0;k<7;k++)tn(55+k*3,42+k*3,.18,.1,'square',o,k*.09)},
+clang:p=>{const o=pp(p);for(const f of[212,337,521,790,1130])tn(f,f*.985,.12,1.5,'sine',o);nz(3000,700,1,.45,.25,'bandpass',o);tn(92,48,.55,.35,'sine',o)},
 coins:()=>{for(let k=0;k<4;k++)tn(2300+rnd()*700,2200,.05,.16,'sine',null,k*.08)},
-skitter:p=>{for(let k=0;k<6;k++)nz(1900,1100,5,.13,.03,'bandpass',p,k*.055)},gurgle:p=>{for(let k=0;k<6;k++)nz(380+rnd()*300,260,9,.16,.1,'bandpass',p,k*.1)},
+skitter:p=>{const o=pp(p);for(let k=0;k<6;k++)nz(1900,1100,5,.13,.03,'bandpass',o,k*.055)},gurgle:p=>{const o=pp(p);for(let k=0;k<6;k++)nz(380+rnd()*300,260,9,.16,.1,'bandpass',o,k*.1)},
 thump:p=>nz(300,90,1,.38,.08,'lowpass',p),
 scare:()=>{nz(1900,480,1.2,1.0,.95,'bandpass');tn(330,170,.55,.95,'sawtooth');tn(480,250,.45,.95,'square');tn(56,30,.9,.7,'sine');nzh(6500,.3,.6,.55,'highpass')},
-whisper:p=>{for(let k=0;k<9;k++)nz(2000+rnd()*2600,1500+rnd()*1800,4,.05,.11+rnd()*.1,'bandpass',p,k*.1+rnd()*.03)},
+whisper:p=>{const o=pp(p);for(let k=0;k<9;k++)nz(2000+rnd()*2600,1500+rnd()*1800,4,.05,.11+rnd()*.1,'bandpass',o,k*.1+rnd()*.03)},
 stinger:()=>{tn(233,226,.2,2.6,'sawtooth');tn(247,240,.18,2.6,'sawtooth');tn(110,104,.32,2.6,'square');nzh(900,1,.12,2,'bandpass')},
 heart:()=>{tn(62,38,.45,.15);tn(55,34,.32,.13,'sine',null,.17)},static:v=>nzh(5800,.3,v||.25,.4,'highpass'),
-revive:p=>{nz(500,180,1,.65,.22,'lowpass',p);snd.screech(p);snd.gurgle(p)},
-dissolve:p=>{nzh(600,1,.35,.7,'lowpass',p,0,90);tn(240,60,.25,.6,'sawtooth',p)}};
+revive:p=>{const o=pp(p);nz(500,180,1,.65,.22,'lowpass',o);snd.screech(o);snd.gurgle(o)},
+dissolve:p=>{const o=pp(p);nzh(600,1,.35,.7,'lowpass',o,0,90);tn(240,60,.25,.6,'sawtooth',o)}};
 

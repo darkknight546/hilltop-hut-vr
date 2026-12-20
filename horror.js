@@ -1,18 +1,25 @@
 'use strict';
 // ================= CABIN FEVER: knocking at night, the generator, bodies for the dumpster, and losing your mind
-let money=30,bodies=0,INS=0,scareFx=0,staticFx=0,doorTarget=0,doorFast=0;
-function doorStep(dt){DOORA+=(doorTarget-DOORA)*Math.min(1,dt*(doorFast?12:2.6));if(Math.abs(doorTarget-DOORA)<.01)doorFast=0;DOOR.rotation.y=DOORA}
+let money=30,bodies=0,INS=0,scareFx=0,staticFx=0;
 function hostiles(){const a=E.filter(e=>e.kind!=='pale');if(KN.e&&!a.includes(KN.e))a.push(KN.e);return a}
-const KN={st:'off',t:0,spot:-1,tries:2,kt:0,rt:0,e:null,ft:0,path:[],relo:0},KSP=[],CORPSES=[],SPR=[],WAT=[];
+const KN={st:'off',t:0,spot:-1,tries:2,kt:0,e:null,path:[],v:2.5,hq:[],ht:0,sh:0},KSP=[],CORPSES=[],SPR=[],WAT=[],DYING=[];
 const _h1=new V3(),_h2=new V3(),_h3=new V3();
 const inCabin=(x,z)=>Math.abs(x)<2.72&&Math.abs(z)<2.2,groundY=(x,z)=>inCabin(x,z)?hy+.08:H(x,z);
 const insideCabin=()=>Math.abs(HEADW.x)<2.72&&Math.abs(HEADW.z)<2.2&&RIG.position.y+GT.floorOff<hy+1.5;
 function buildKnockSpots(){KSP.length=0;
- KSP.push({n:'the door',door:1,c:new V3(0,hy+1.03,2.35),out:new V3(0,0,1),side:new V3(1,0,0),w:1.24,h:2.1});
- ['the front window','the back window','the side window'].forEach((n,i)=>{const g=GLASS[i];KSP.push({n,gl:g,c:g.c,out:g.n,side:new V3(Math.abs(g.n.z),0,Math.abs(g.n.x)),w:g.w,h:g.h})})}
-const spotOpen=s=>s.door?DOORA>.3:!s.gl.ok;
-function standPos(s,out){const p=_h1.copy(s.c).addScaledVector(s.out,s.door?.6:.62);if(!s.door)p.addScaledVector(s.side,.72);p.y=H(p.x,p.z);return out.copy(p)}
-function revealPos(s,out){const p=_h1.copy(s.c).addScaledVector(s.out,s.door?.42:.5);p.y=s.door?Math.max(H(p.x,p.z),hy-.05):s.c.y-s.h/2-.04;return out.copy(p)}
+ KSP.push({n:'the door',door:1,c:new V3(0,hy+1.07,2.35),out:new V3(0,0,1),side:new V3(1,0,0),w:1.24,h:2.0,sd:1,was:false});
+ ['the front window','the back window','the side window'].forEach((n,i)=>{const W=WIN[i];KSP.push({n,win:W,c:W.c,out:W.n,side:new V3(Math.abs(W.n.z),0,Math.abs(W.n.x)),w:W.w,h:W.h,sd:i===0?-1:1,was:false})})}
+// a guess is opening one: the door swung out past ~20°, or a sash lifted 10 cm
+const spotOpen=s=>s.door?DR.a>.35:s.win.lift>.1,spotShut=s=>s.door?DR.a<.08:s.win.lift<.03;
+// where it stands to knock: square in front of the door, or pressed against the wall beside a window (so you can't just look)
+function standPos(s,out){const p=_h1.copy(s.c).addScaledVector(s.out,s.door?.62:.45);if(!s.door)p.addScaledVector(s.side,s.sd*.95);p.y=H(p.x,p.z);return out.copy(p)}
+function revealPos(s,out){const p=_h1.copy(s.c).addScaledVector(s.out,s.door?.5:.42);p.y=Math.max(H(p.x,p.z),hy-.12);return out.copy(p)}
+// running round the outside of the cabin: a ring of waypoints clear of the walls, chimney and woodpile
+const RING=[[0,3.6],[-4.2,3.6],[-4.2,0],[-4.2,-3.6],[0,-3.6],[4.95,-3.6],[4.95,0],[4.95,3.6]];
+function ringNear(x,z){let b=0,bd=1e9;RING.forEach(([rx,rz],i)=>{const d=Math.hypot(rx-x,rz-z);if(d<bd){bd=d;b=i}});return b}
+function ringPath(x0,z0,x1,z1){const a=ringNear(x0,z0),b=ringNear(x1,z1),n=RING.length,f=(b-a+n)%n,r=(a-b+n)%n,o=[];
+ if(f<=r)for(let k=0;k<=f;k++)o.push(RING[(a+k)%n]);else for(let k=0;k<=r;k++)o.push(RING[(a-k+n)%n]);o.push([x1,z1]);
+ if(o.length>2&&Math.hypot(o[1][0]-x0,o[1][1]-z0)<Math.hypot(o[1][0]-o[0][0],o[1][1]-o[0][1]))o.shift();return o.map(p=>[p[0],p[1]])}
 
 // ---- creatures ----------------------------------------------------------------
 function newGhoul(x,z){const o=mkCreature(CT[0]);S.add(o.mesh);return Object.assign(o,{t:CT[0],s:1,hp:CT[0].hp,f:0,x,z,yaw:0,ph:rnd()*6,bt:rnd()*9,mvA:0,aw:0,cd:1,hc:0,bin:0,st:0,kx:0,kz:0,look:0,mode:'walk',kp:0,kind:'ghoul'})}
@@ -24,55 +31,83 @@ function dropE(e){const i=E.indexOf(e);if(i>=0)E.splice(i,1)}
 function freeE(e){dropE(e);rmE(e)}
 
 // ---- the knocker ---------------------------------------------------------------------
-function knockStart(){const ok=KSP.map((s,i)=>i).filter(i=>!spotOpen(KSP[i])&&i!==KN.spot);if(!ok.length){KN.st='wait';KN.t=6;return}
- KN.spot=ok[rnd()*ok.length|0];KN.tries=2;KN.rt=0;KN.kt=1.2+rnd();const s=KSP[KN.spot];standPos(s,_h2);
- // it comes out of the woods behind that wall (sensor lights out there will catch it)
- const a=Math.atan2(s.out.x,s.out.z)+(rnd()-.5)*1.2,r=24;if(!KN.e)KN.e=newGhoul(s.c.x+Math.sin(a)*r,s.c.z+Math.cos(a)*r);
- const e=KN.e;e.mode='walk';e.hp=CT[0].hp;KN.path=[[s.c.x+s.out.x*5+s.side.x*(rnd()-.5)*4,s.c.z+s.out.z*5+s.side.z*(rnd()-.5)*4],[_h2.x,_h2.z]];KN.st='approach'}
-function knocker(dt){const e=KN.e,s=KSP[KN.spot];
+// it walks out of the trees to one door/window and knocks, and stays there knocking until you guess by opening one.
+// right guess: it's right there. wrong: it runs round to another one. two wrong guesses: it runs to the generator and cuts it.
+function knockStart(){const ok=KSP.map((s,i)=>i).filter(i=>spotShut(KSP[i]));if(!ok.length){KN.st='wait';KN.t=5;return}
+ KN.spot=ok[rnd()*ok.length|0];KN.tries=2;const s=KSP[KN.spot];standPos(s,_h2);
+ const a=Math.atan2(s.out.x,s.out.z)+(rnd()-.5)*1.0,r=17;if(!KN.e)KN.e=newGhoul(s.c.x+Math.sin(a)*r,s.c.z+Math.cos(a)*r);
+ const e=KN.e;e.mode='walk';KN.path=[[s.c.x+s.out.x*4.5+s.side.x*s.sd*1.5,s.c.z+s.out.z*4.5+s.side.z*s.sd*1.5],[_h2.x,_h2.z]];KN.st='approach';KN.v=2.6}
+function goKnock(e,k,v){KN.spot=k;standPos(KSP[k],_h2);KN.path=ringPath(e.x,e.z,_h2.x,_h2.z);KN.st='move';KN.v=v||5.2;e.mode='sprint';dropE(e)}
+function nearestShut(e,not){let b=-1,bd=1e9;KSP.forEach((q,i)=>{if(i===not||!spotShut(q))return;standPos(q,_h3);const d=Math.hypot(_h3.x-e.x,_h3.z-e.z);if(d<bd){bd=d;b=i}});return b}
+function toHunt(e){KN.st='hunt';e.mode='walk';e.by=null;e.cd=.6;if(!E.includes(e))E.push(e);snd.screech(e);INS=Math.min(100,INS+3)}
+function knocker(dt){
+ // opening a door or window is your guess
+ for(let k=0;k<KSP.length;k++){const q=KSP[k];if(!q.was&&spotOpen(q)){q.was=true;openGuess(k)}else if(q.was&&spotShut(q))q.was=false}
+ const e=KN.e,s=KSP[KN.spot];
  if(KN.st==='wait'){KN.t-=dt;if(KN.t<=0)knockStart();return}
- if(!e)return;e.bt+=dt;e.st=Math.max(0,e.st-dt);e.f=Math.max(0,e.f-dt*4);
+ if(!e||KN.st==='cut')return;e.bt+=dt;e.st=Math.max(0,e.st-dt);e.f=Math.max(0,e.f-dt*4);
  const out=!insideCabin(),pd=Math.hypot(HEADW.x-e.x,HEADW.z-e.z);
- if((KN.st==='approach'||KN.st==='knock')&&out&&pd<8){KN.st='hunt';e.mode='walk';if(!E.includes(e))E.push(e);snd.screech(e);INS=Math.min(100,INS+3)}
- if(KN.st==='approach'){const w=KN.path[0];if(walkTo(e,w[0],w[1],2.3,dt)){KN.path.shift();if(!KN.path.length){KN.st='knock';e.mode='knock';e.mvA=0}}placeE(e);animE(e,dt);return}
- if(KN.st==='knock'){KN.rt+=dt;KN.kt-=dt;faceTo(e,s.c.x,s.c.z,Math.min(1,dt*5));placeE(e);
-  if(KN.kt<=0){KN.kt=2.2+rnd()*2.4-Math.min(1.2,night*.15);e.kseq=0;const p={x:s.c.x+s.out.x*.1,z:s.c.z+s.out.z*.1,y:s.c.y,ref:3};s.door?snd.knockDoor(p):snd.knockGlass(p);
-   if(s.door)DOOR.position.z=2.35+.004;else s.gl.g.position.addScaledVector(s.out,-.004);if(rnd()<.3)setTimeout(()=>KN.st==='knock'&&snd.breath({x:e.x,z:e.z,y:H(e.x,e.z)+1.4}),1300);if(rnd()<.18)setTimeout(()=>KN.st==='knock'&&snd.scratch({x:s.c.x,z:s.c.z,y:s.c.y}),1600)}
-  if(e.kseq!=null){e.kseq+=dt;e.kp=Math.max(0,1-Math.abs(((e.kseq%(s.door?.32:.27))/(s.door?.32:.27))-.5)*4);if(e.kseq>.95){e.kseq=null;e.kp=0;DOOR.position.z=2.35;for(const g of GLASS)g.g.position.copy(g.c)}}
-  if(KN.rt>42){KN.st='wait';KN.t=4;e.mode='walk';freeE(e);KN.e=null;return}// it gets bored and goes round to another one
-  animE(e,dt);return}
- // found out: it bursts in (crouched in the broken window a moment, then drops inside), or comes through the door
- if(KN.st==='enter'){KN.t-=dt;faceTo(e,HEADW.x,HEADW.z,Math.min(1,dt*3));placeE(e,e.by);animE(e,dt);
-  if(KN.t<=0){if(s.door){KN.st='hunt';e.mode='walk';e.by=null}else{KN.st='leap';KN.t=0;e.lf=[e.x,e.by,e.z];_h2.copy(s.c).addScaledVector(s.out,-.95);e.lt=[_h2.x,hy+.08,_h2.z];snd.thump(e)}}return}
- if(KN.st==='leap'){KN.t+=dt;const k=Math.min(1,KN.t/.5),a=e.lf,b=e.lt;e.x=lerp(a[0],b[0],k);e.z=lerp(a[2],b[2],k);e.by=lerp(a[1],b[1],k)+Math.sin(Math.PI*k)*.3;placeE(e,e.by);animE(e,dt);
-  if(k>=1){KN.st='hunt';e.mode='walk';e.by=null;e.cd=.5;snd.thump(e);buzz(0,.6,60);buzz(1,.6,60)}return}
+ // you went out and walked right up to it
+ if((KN.st==='approach'||KN.st==='knock'||KN.st==='move')&&out&&pd<3.2){toHunt(e);return}
+ if(KN.st==='approach'||KN.st==='move'||KN.st==='tocut'||KN.st==='flee'){const w=KN.path[0];if(w&&walkTo(e,w[0],w[1],KN.v,dt))KN.path.shift();collide(e,.3,true);
+  // snagged on the cabin? go round it
+  if(w){const d=Math.hypot(w[0]-e.x,w[1]-e.z);KN.stk=d>(KN.ld||1e9)-.004?(KN.stk||0)+dt:0;KN.ld=d;if(KN.stk>1.2){const f=KN.path[KN.path.length-1];KN.path=ringPath(e.x,e.z,f[0],f[1]);KN.stk=0;KN.ld=1e9}}
+  const run=KN.st!=='approach';e.mode=run?'sprint':'walk';if(run){e.mvA=1;const sn=Math.sin(e.ph);if(sn*(e.ls||0)<0)snd.step(e);e.ls=sn}else{const sn=Math.sin(e.ph);if(sn*(e.ls||0)<0&&rnd()<.6)snd.step(e,.45);e.ls=sn}
+  if(!KN.path.length){
+   if(KN.st==='tocut'){KN.st='cutting';KN.t=1.5;e.mode='crouch';e.mvA=0}
+   else if(KN.st==='flee'){freeE(e);KN.e=null;KN.st=GEN.on?'wait':'cut';KN.t=16+rnd()*8;return}
+   else if(!spotShut(s)){const k=nearestShut(e,KN.spot);if(k>=0)goKnock(e,k,KN.st==='approach'?3:5.2);else toHunt(e)}// that one's open now: round to another
+   else{const first=KN.st==='approach';KN.st='knock';e.mode='knock';e.mvA=0;KN.kt=first?.4+rnd()*.8:1+rnd()*1.2;if(!first)snd.giggle({x:e.x,z:e.z,y:H(e.x,e.z)+1.4})}}
+  placeE(e);animE(e,dt);return}
+ if(KN.st==='cutting'){KN.t-=dt;faceTo(e,GEN.p.x,GEN.p.z,Math.min(1,dt*6));e.mode='crouch';placeE(e);animE(e,dt);if(rnd()<dt*7)snd.clank({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.4});
+  if(KN.t<=0){cutPower();KN.st='flee';const a=Math.atan2(e.x,e.z);KN.path=[[e.x+Math.sin(a)*15,e.z+Math.cos(a)*15]];KN.v=5.6;e.mode='sprint';snd.giggle({x:e.x,z:e.z,y:H(e.x,e.z)+1.3})}return}
+ if(KN.st==='knock'){faceTo(e,s.c.x,s.c.z,Math.min(1,dt*5));placeE(e);KN.kt-=dt;
+  if(KN.kt<=0){KN.kt=2.8+rnd()*2.4-Math.min(1.2,night*.15);const p={x:s.c.x+s.out.x*.06,z:s.c.z+s.out.z*.06,y:s.door?hy+1.3:s.c.y},kk=s.door?snd.knockDoor(p):snd.knockGlass(p);KN.hq=kk.hits.slice();KN.ht=0;
+   if(rnd()<.3)setTimeout(()=>KN.st==='knock'&&KN.e===e&&snd.breath({x:e.x,z:e.z,y:H(e.x,e.z)+1.4}),1500);if(rnd()<.2)setTimeout(()=>KN.st==='knock'&&KN.e===e&&snd.scratch({x:s.c.x,z:s.c.z,y:s.c.y,inside:1}),2000)}
+  KN.ht+=dt;while(KN.hq.length&&KN.ht>=KN.hq[0]){KN.hq.shift();KN.sh=.07;e.kp=1}
+  e.kp=Math.max(0,(e.kp||0)-dt*6);animE(e,dt);return}
+ if(KN.st==='reveal'){KN.t-=dt;e.cd-=dt;revealPos(s,_h2);e.x=lerp(e.x,_h2.x,Math.min(1,dt*12));e.z=lerp(e.z,_h2.z,Math.min(1,dt*12));faceTo(e,HEADW.x,HEADW.z,Math.min(1,dt*6));
+  e.B.head.getWorldPosition(_h3);const reach=pd<1.55&&Math.abs(HEADW.y-_h3.y)<1.2;
+  if(e.aw===0&&e.cd<=0&&reach&&e.st<=0){e.aw=.001;snd.screech(e)}
+  if(e.aw>0){e.aw+=dt;if(e.aw>=.45){e.aw=0;e.cd=1.1+rnd()*.3;if(reach)hurtP(14)}}
+  e.mode=s.door?(e.aw>0?'attack':'reach'):'lunge';placeE(e);animE(e,dt);
+  if(KN.t<=0){if(s.door)toHunt(e);else{KN.st='leap';KN.t=0;e.lf=[e.x,0,e.z];_h2.copy(s.c).addScaledVector(s.out,-.95);e.lt=[_h2.x,hy+.08,_h2.z];snd.thump(e)}}return}
+ if(KN.st==='leap'){KN.t+=dt;const k=Math.min(1,KN.t/.65),a=e.lf,b=e.lt,sk=k*k*(3-2*k),sill=s.c.y-s.h/2;e.x=lerp(a[0],b[0],sk);e.z=lerp(a[2],b[2],sk);
+  e.by=k<.72?sill-.04:lerp(sill-.04,b[1],(k-.72)/.28);e.mode='crawl';e.ph+=dt*9;placeE(e,e.by);e.mesh.rotation.set(k<.72?1.38:1.38*(1-(k-.72)/.28),e.yaw,0);animE(e,dt);
+  if(k>=1){toHunt(e);snd.thump(e)}return}
  if(KN.st==='hunt'){if(!E.includes(e)){KN.e=null;KN.st='wait';KN.t=14+rnd()*10;return}
   e.cd-=dt;const gIn=inCabin(e.x,e.z),pIn=insideCabin();
-  if(!gIn&&pIn&&DOORA<.3){KN.st='leave';KN.t=1.4;dropE(e);snd.giggle(e);msg('It slipped back into the dark');return}// you shut it out
+  if(!gIn&&pIn&&DR.a<.3){const k=nearestShut(e,-1);if(k>=0){goKnock(e,k,4.6);snd.giggle({x:e.x,z:e.z,y:H(e.x,e.z)+1.4});return}}// you shut yourself in: it goes back to knocking
   let tx=HEADW.x,tz=HEADW.z;
   if(gIn!==pIn){const atDoor=Math.abs(e.x)<.6&&e.z>1.45&&e.z<3.15;
-   if(gIn){tx=0;tz=atDoor?3.3:1.75;if(atDoor&&DOORA<.3){doorTarget=1.6;doorFast=1;snd.doorBurst({x:0,z:2.35,y:hy+1})}}
+   if(gIn){tx=0;tz=atDoor?3.3:1.75;if(atDoor&&DR.a<.3){DR.lk=0;DR.v=7;snd.doorBurst({x:0,z:2.35,y:hy+1})}}
    else if(atDoor){tx=0;tz=1.3}else if(e.z<2.65){tx=(e.x<0?-3.45:3.45);tz=3.1;if(Math.abs(e.x)>3.2&&e.z>2.5){tx=0}}else{tx=0;tz=3.05}}
-  if(pd>1.0||tx!==HEADW.x)walkTo(e,tx,tz,2.6+.12*night,dt);else{e.mvA=lerp(e.mvA,0,dt*8);faceTo(e,HEADW.x,HEADW.z,Math.min(1,dt*8))}
-  collide(e,.3,DOORA<.3);
-  const reach=pd<1.15&&Math.abs(HEADW.y-(e.mesh.position.y+.7))<1.3&&(gIn===pIn||DOORA>.3&&Math.abs(e.x)<.7);
+  if(pd>1.0||tx!==HEADW.x)walkTo(e,tx,tz,2.7+.12*night,dt);else{e.mvA=lerp(e.mvA,0,dt*8);faceTo(e,HEADW.x,HEADW.z,Math.min(1,dt*8))}
+  collide(e,.3,DR.a<.3);
+  const reach=pd<1.15&&Math.abs(HEADW.y-(e.mesh.position.y+.7))<1.3&&(gIn===pIn||DR.a>.3&&Math.abs(e.x)<.7);
   if(e.aw===0&&e.cd<=0&&reach&&e.st<=0){e.aw=.001;snd.screech(e)}
   if(e.aw>0){e.aw+=dt;if(e.aw>=.45){e.aw=0;e.cd=1.2+rnd()*.4;if(reach)hurtP(15)}}
-  e.mode=e.aw>0?'attack':'walk';placeE(e);animE(e,dt);return}
- if(KN.st==='leave'){KN.t-=dt;const a=Math.atan2(e.x,e.z);walkTo(e,e.x+Math.sin(a)*3,e.z+Math.cos(a)*3,3,dt);placeE(e);animE(e,dt);if(KN.t<=0){freeE(e);KN.e=null;KN.st='wait';KN.t=16+rnd()*10}}}
-// you stabbed door/window i: was it the right one?
-let pickCD=0;
-function pickSpot(i){const s=KSP[i];if(pickCD>0||spotOpen(s)||!(KN.st==='knock'||KN.st==='wait'||KN.st==='approach'||KN.st==='cut'))return;pickCD=.9;const p={x:s.c.x,z:s.c.z,y:s.c.y};
- if(KN.st!=='knock'){snd.bang(p);return}
- if(i===KN.spot){const e=KN.e;revealPos(s,_h2);e.x=_h2.x;e.z=_h2.z;e.by=_h2.y;e.yaw=Math.atan2(-s.out.x,-s.out.z);e.mode=s.door?'reach':'climb';e.aw=0;e.cd=.7;e.hp=CT[0].hp;e.st=0;if(!E.includes(e))E.push(e);KN.st='enter';KN.t=s.door?.55:.85;
-  if(s.door){DOORA=Math.max(DOORA,.01);doorTarget=1.6;doorFast=1;snd.doorBurst(p)}else smash(s.gl);snd.screech(e);INS=Math.min(100,INS+4);scareFx=.5;buzz(0,1,120);buzz(1,1,120);return}
- snd.bang(p);KN.tries--;const r=KSP[KN.spot];setTimeout(()=>{if(KN.st==='knock'||KN.st==='cut')snd.giggle({x:r.c.x+r.out.x*.6,z:r.c.z+r.out.z*.6,y:r.c.y})},700);
- if(KN.tries<=0)cutPower();else msg('Nothing there · 1 try left')}
-function smash(g){if(!g.ok)return;g.ok=false;g.pane.visible=false;g.bars.visible=false;snd.shatter({x:g.c.x,z:g.c.z,y:g.c.y});
- for(let k=0;k<26;k++)emit(0,GLOW,g.c.x+(rnd()-.5)*g.w*.8*Math.abs(g.n.z||0)+(g.n.x?0:0),g.c.y+(rnd()-.5)*g.h*.8,g.c.z+(rnd()-.5)*g.w*.8*Math.abs(g.n.x||0),-g.n.x*rnd()*2.5+(rnd()-.5),rnd()*1.5,-g.n.z*rnd()*2.5+(rnd()-.5),.9,.025,_gc,0,2)}
-const _gc=new COL(.5,.62,.6);
-function cutPower(){GEN.on=false;KN.st='cut';if(KN.e){freeE(KN.e);KN.e=null}snd.genCut({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.5});snd.stinger();setTimeout(()=>snd.giggle({x:GEN.p.x,z:GEN.p.z-2,y:GEN.p.y+1.3}),2200);
- GENLAMP.material=mLampOff;msg('Something cut the power · fix the generator out back');buzz(0,.8,200);buzz(1,.8,200)}
+  e.mode=e.aw>0?'attack':'walk';placeE(e);animE(e,dt)}}
+// the knocking shakes the door / window a hair
+function knockShake(dt){KN.sh=Math.max(0,KN.sh-dt);const s=KSP[KN.spot],k=KN.sh>0&&KN.st==='knock'?1:0;
+ DOOR.position.z=2.35+(k&&s&&s.door?-.004:0);for(const W of WIN)W.g.position.copy(W.c).addScaledVector(W.n,k&&s&&s.win===W?-.004:0)}
+// you opened spot k
+function openGuess(k){if(!isN||!running||over)return;const e=KN.e;
+ if(KN.st==='knock'){if(k===KN.spot)reveal(k);else wrongGuess(k);return}
+ if(e&&(KN.st==='move'||KN.st==='approach')&&Math.hypot(e.x-KSP[k].c.x,e.z-KSP[k].c.z)<1.7)reveal(k)}// caught it running past
+function wrongGuess(k){const e=KN.e,s=KSP[KN.spot];KN.tries--;
+ setTimeout(()=>{if(KN.e===e)snd.giggle({x:e.x,z:e.z,y:H(e.x,e.z)+1.4})},500);
+ if(KN.tries<=0){msg("Nothing there · it's going for the generator");KN.st='tocut';KN.v=5.4;KN.path=ringPath(e.x,e.z,GEN.p.x,GEN.p.z-.75);e.mode='sprint';dropE(e);INS=Math.min(100,INS+5);return}
+ const ok=KSP.map((q,i)=>i).filter(i=>i!==KN.spot&&i!==k&&spotShut(KSP[i]));
+ msg('Nothing there · 1 guess left');goKnock(e,ok.length?ok[rnd()*ok.length|0]:KN.spot);INS=Math.min(100,INS+3)}
+// right guess: it lunges into the doorway / the open window at you (then comes in after you)
+function reveal(k){const s=KSP[k],e=KN.e;KN.spot=k;e.mode=s.door?'reach':'lunge';e.aw=0;e.cd=.55;e.st=0;e.by=null;if(!E.includes(e))E.push(e);KN.st='reveal';KN.t=s.door?1.1:1.7;
+ if(s.door){release(DR.held);DR.held=-1;DR.lk=0;DR.v=Math.max(DR.v,6.5);snd.doorBurst({x:0,z:2.4,y:hy+1,inside:1})}else{for(let i=0;i<2;i++)if(HOLD[i]&&HOLD[i].W===s.win)release(i);s.win.slam=1;snd.bang({x:s.c.x,z:s.c.z,y:s.c.y,inside:1})}
+ snd.screech(e);INS=Math.min(100,INS+5);scareFx=.55;buzz(0,1,140);buzz(1,1,140);msg('There it is!')}
+function cutPower(){GEN.on=false;GENLAMP.material=mLampOff;snd.genCut({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.5});snd.stinger();
+ for(let k=0;k<14;k++)emit(0,GLOW,GEN.p.x+(rnd()-.5)*.4,GEN.p.y+.5+rnd()*.3,GEN.p.z+(rnd()-.5)*.3,(rnd()-.5)*2,1+rnd()*2,(rnd()-.5)*2,.5,.03,_spk,0,2);
+ msg('It cut the power · fix the generator out back');buzz(0,.8,200);buzz(1,.8,200)}
+const _spk=new COL(3,2.2,.8);
 function fixPower(){GEN.on=true;GENLAMP.material=mLampOn;snd.genStart({x:GEN.p.x,z:GEN.p.z,y:GEN.p.y+.4});msg("The power's back");if(KN.st==='cut'){KN.st=isN?'wait':'off';KN.t=12+rnd()*8}}
 // generator pull-cord: grab the handle (grip) and yank it out
 const GPULL={h:-1,n:0,a:new V3()};
@@ -96,7 +131,7 @@ function ragdoll(e,vx,vz){dropE(e);e.mesh.updateMatrixWorld(true);const B=e.B,P=
  for(let i=1;i<RB.length;i++){const pi=T.bones[i].parent;if(pi>=0)L(pi,i)}
  RB_END.forEach(([nm],k)=>L(RB.indexOf(nm),RB.length+k));for(const [a,b] of RB_BR)L(a,b);
  const acc={};T.bones.forEach(b=>{const p=b.parent>=0?acc[T.bones[b.parent].name]:[0,0,0];acc[b.name]=[p[0]+b.pos[0],p[1]+b.pos[1],p[2]+b.pos[2]]});
- const cp={e,P,Q,cons,grab:-1,pin:-1,t:0,sleep:0,rev:null,revived:e.revived||0,acc,dump:-1};CORPSES.push(cp);e.mode='dead';return cp}
+ const cp={e,P,Q,cons,grab:-1,pin:-1,t:0,sleep:0,rev:null,revived:e.revived||0,acc,dump:-1};CORPSES.push(cp);e.mode='dead';e.mesh.frustumCulled=false;return cp}
 const _a=new V3(),_b=new V3(),_c=new V3(),_d=new V3(),_qa2=new THREE.Quaternion(),_qb2=new THREE.Quaternion(),_m4=new THREE.Matrix4();
 function stepCorpse(cp,dt){const P=cp.P,Q=cp.Q,g=-9.8*dt*dt;
  if(cp.grab>=0){const hp=HG[cp.grab].position;P[cp.pin].lerp(hp,.6);Q[cp.pin].copy(P[cp.pin]);cp.sleep=0}
@@ -134,7 +169,7 @@ function grabBody(i){let best=null,bd=.3,bi=-1;const hp=HG[i].position;for(const
 // it wasn't dead: it lets go of you and comes crawling, fast
 function revive(cp){const i=CORPSES.indexOf(cp);if(i>=0)CORPSES.splice(i,1);const e=cp.e;e.revived=1;cp.grab=-1;
  e.x=cp.P[0].x;e.z=cp.P[0].z;e.yaw=Math.atan2(HEADW.x-e.x,HEADW.z-e.z);e.mode='crawl';e.hp=2.5;e.cd=.6;e.aw=0;e.st=0;e.kind='crawl';e.ph=0;
- for(const b of e.mesh.skeleton.bones)b.quaternion.identity();e.B.hips.position.y=e.hipY;E.push(e);CRAWL.push(e);snd.revive(e);INS=Math.min(100,INS+8);scareFx=.6;buzz(0,1,200);buzz(1,1,200);msg("It's still alive!")}
+ for(const b of e.mesh.skeleton.bones)b.quaternion.identity();e.B.hips.position.y=e.hipY;e.mesh.frustumCulled=true;E.push(e);CRAWL.push(e);snd.revive(e);INS=Math.min(100,INS+8);scareFx=.6;buzz(0,1,200);buzz(1,1,200);msg("It's still alive!")}
 const CRAWL=[];
 function crawlers(dt){for(let i=CRAWL.length-1;i>=0;i--){const e=CRAWL[i];if(!E.includes(e)){CRAWL.splice(i,1);continue}e.bt+=dt;e.cd-=dt;e.st=Math.max(0,e.st-dt);e.f=Math.max(0,e.f-dt*4);
  const pd=Math.hypot(HEADW.x-e.x,HEADW.z-e.z);if(e.st<=0&&pd>.85){const v=4.6;const dx=HEADW.x-e.x,dz=HEADW.z-e.z;e.x+=dx/pd*v*dt;e.z+=dz/pd*v*dt;e.ph+=dt*11;collide(e,.3,false)}
@@ -192,9 +227,15 @@ const _blk=new COL(.01,.01,.012);
 function loseMind(){snd.scare();staticFx=1.2;end('YOU LOST YOUR MIND')}
 
 // ---- night / day ---------------------------------------------------------------
-function nightFalls(){KN.st='wait';KN.t=10+rnd()*8;snd.stinger();msg('Night '+night+' · stay inside · listen')}
+function nightFalls(){KN.st='wait';KN.t=7+rnd()*5;snd.stinger();for(const W of WIN)if(W.lift<.01)W.lk=1;
+ if(insideCabin()&&DR.a<.05&&DR.lk<.5){DR.lk=1;snd.bolt(doorPt(1.12,.7,-.05),1)}// you bolt up for the night
+ msg('Night '+night+' · bolted in · listen for the knocking')}
 function dayBreaks(){KN.st='off';if(KN.e){freeE(KN.e);KN.e=null}for(const e of [...SPR])freeE(e);SPR.length=0;for(const w of WAT)S.remove(w.sp);WAT.length=0;
- for(const e of [...CRAWL]){freeE(e)}CRAWL.length=0;for(const g of GLASS)if(!g.ok){g.ok=true;g.pane.visible=g.bars.visible=true}if(!GEN.on)fixPower();msg('☀ Dawn · the windows are boarded up and fixed')}
-function horrorReset(){dayBreaks();for(const cp of CORPSES)rmE(cp.e);CORPSES.length=0;INS=0;money=30;bodies=0;GEN.on=true;GENLAMP.material=mLampOn;doorTarget=0;DOORA=0;KN.st='off';KN.e=null}
-function horror(dt){pickCD=Math.max(0,pickCD-dt);doorStep(dt);if(isN&&KN.st!=='off')knocker(dt);genStep();corpses(dt);crawlers(dt);sanity(dt);scareStep(dt);
- if(AC&&genG)genG.gain.value=lerp(genG.gain.value,GEN.on?.11:0,.05)}
+ for(const e of [...CRAWL]){freeE(e)}CRAWL.length=0;for(const e of [...DYING]){e.dying=null;rmE(e)}DYING.length=0;if(!GEN.on)fixPower();msg('☀ Dawn')}
+function horrorReset(){dayBreaks();for(const cp of CORPSES)rmE(cp.e);CORPSES.length=0;INS=0;money=30;bodies=0;GEN.on=true;GENLAMP.material=mLampOn;DR.a=DR.v=DR.lk=0;DR.held=-1;release(0);release(1);for(const W of WIN){W.lift=0;W.lk=1;W.slam=0}for(const q of KSP)q.was=false;KN.st='off';KN.e=null}
+function horror(dt){if(isN&&KN.st!=='off')knocker(dt);knockShake(dt);genStep();corpses(dt);crawlers(dt);dyingStep(dt);sanity(dt);scareStep(dt);
+ if(AC&&genG)genG.gain.value=lerp(genG.gain.value,GEN.on?.03:0,.05)}
+// one good stab: it shrieks, thrashes, and drops
+function dying(e,vx,vz){const k=CRAWL.indexOf(e);if(k>=0)CRAWL.splice(k,1);if(KN.e===e){KN.e=null;KN.st='wait';KN.t=15+rnd()*10}dropE(e);e.dying=.85;e.dvx=vx;e.dvz=vz;e.mode='throe';DYING.push(e)}
+function dyingStep(dt){for(let i=DYING.length-1;i>=0;i--){const e=DYING[i];e.dying-=dt;e.bt+=dt;e.f=Math.max(0,e.f-dt*3);animE(e,dt);
+ if(e.dying<=0){DYING.splice(i,1);e.dying=null;ragdoll(e,e.dvx,e.dvz);snd.thump(e);msg(e.revived?'Dead. For real this time.':'Dead · drag the body to the dumpster out back')}}}

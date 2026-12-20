@@ -47,7 +47,7 @@ WR.m.position.copy(wr).addScaledVector(F,.012).addScaledVector(n,.042);WR.m.quat
 const WBT=[{x:20,y:286,w:472,h:96,l:'Bandage · heal',c:15,i:3}];let wKey='',wHot=-1,wFlash=0,wFI=-1;
 const ALARM={on:false,ang:0};
 function drawWrist(){const tm=isN?'Night '+night+' · dawn '+Math.max(0,Math.ceil(DAY+NIGHT-c))+'s':(started?'Day · dusk '+Math.max(0,Math.ceil(DAY-c))+'s':'Ready'),
-fl=ALARM.on?((tcur*3)%1<.6?1:2):0,ki=KN.st==='knock'?KN.tries:-1,k=[tm,Math.round(INS),Math.round(P.hp),money,hold,wHot,wFlash>0?wFI:-1,fl,fl?Math.round(ALARM.ang/.39):0,GEN.on,ki].join('|');if(k===wKey)return;wKey=k;const x=WR.cx;x.clearRect(0,0,512,400);
+fl=ALARM.on?((tcur*3)%1<.6?1:2):0,ki=KN.st==='knock'||KN.st==='move'?KN.tries:-1,k=[tm,Math.round(INS),Math.round(P.hp),money,hold,wHot,wFlash>0?wFI:-1,fl,fl?Math.round(ALARM.ang/.39):0,GEN.on,ki].join('|');if(k===wKey)return;wKey=k;const x=WR.cx;x.clearRect(0,0,512,400);
 rr(x,4,4,504,392,26);x.fillStyle='rgba(14,11,9,.88)';x.fill();x.lineWidth=3;x.strokeStyle=fl?'rgba(255,60,40,.8)':'rgba(200,170,140,.3)';x.stroke();
 x.fillStyle='#e8dccc';x.font='600 32px '+FNT;x.textBaseline='middle';
 if(fl){// sensor warning: flashing red triangle + which way the sensor is
@@ -59,7 +59,7 @@ else{x.fillText((isN?'🌙 ':'☀ ')+tm,24,44);x.textAlign='right';x.fillStyle='
 const bar=(y,l,v,col)=>{x.font='500 25px '+FNT;x.fillStyle='#ccc';x.fillText(l,24,y);rr(x,150,y-13,336,26,13);x.fillStyle='rgba(255,255,255,.1)';x.fill();if(v>0){rr(x,150,y-13,336*Math.min(1,v/100),26,13);x.fillStyle=col;x.fill()}};
 bar(100,'Health',P.hp,'#c83a3a');bar(142,'Sanity',INS,INS>75?'#c03ad8':'#7a3aa8');
 x.font='600 24px '+FNT;x.fillStyle=GEN.on?'#b8d890':'#ff6a4a';x.fillText(GEN.on?'⚡ Power on':'⚡ POWER OUT · fix the generator',24,186);
-x.fillStyle=ki>=0?'#ffb070':'rgba(255,255,255,.5)';x.font='500 23px '+FNT;x.fillText(ki>=0?'Knocking… stab the right door or window · tries: '+ki:(hold>=0?'⚔ Rusty kitchen knife':'Knife put away · A / X to draw it'),24,226);
+x.fillStyle=ki>=0?'#ffb070':'rgba(255,255,255,.5)';x.font='500 23px '+FNT;x.fillText(ki>=0?(KN.st==='move'?'It\'s moving… listen':'Knocking… open the right one · guesses: '+ki):(hold>=0?'⚔ Rusty kitchen knife':'Knife put away · A / X to draw it'),24,226);
 x.fillStyle='rgba(255,255,255,.45)';x.font='400 20px '+FNT;x.fillText('Shop: tap with your blade tip or finger',24,262);
 WBT.forEach((b,j)=>{const ok=money>=b.c;rr(x,b.x,b.y,b.w,b.h,16);x.fillStyle=wFlash>0&&wFI===j?'#c89050':j===wHot?(ok?'rgba(200,120,60,.55)':'rgba(255,255,255,.18)'):ok?'rgba(180,90,50,.3)':'rgba(255,255,255,.08)';x.fill();
 x.textAlign='center';x.fillStyle=ok?'#fff':'rgba(255,255,255,.45)';x.font='600 30px '+FNT;x.fillText(b.l+'  $'+b.c,b.x+b.w/2,b.y+b.h/2+2);x.textAlign='left'});
@@ -181,10 +181,6 @@ function sensors(dt){let best=null,bd=1e9;ALARM.on=false;
 let curNi=0;const HGT={h:.6,armed:true};try{const v=+localStorage.hh_h2;if(v>=.35&&v<=1.3)HGT.h=v}catch(e){}
 const setChest=()=>{GT.CHEST=Math.min(.42,HGT.h*.5)};setChest();
 const GPREV=[0,0],_dh=new V3();
-function gripAct(i){const hp=HG[i].position;DOOR.updateMatrixWorld(true);
- for(const z of[.08,-.07]){_dh.set(1,1,z).applyMatrix4(DOOR.matrixWorld);if(_dh.distanceTo(hp)<.24){doorTarget=doorTarget>.8?0:1.6;doorFast=0;snd.creak({x:_dh.x,z:_dh.z,y:_dh.y});buzz(i,.4,40);return}}
- if(hp.distanceTo(GEN.hl)<.24){genPull(i);buzz(i,.3,30);return}
- grabBody(i)}
 function startGame(){closeMenu();GT.floorOff=cl(IN.hp.y-HGT.h,0,1.6);RIG.position.set(0,H(0,9.6)-GT.floorOff,9.6);GT.init=false;GT.vel.set(0,0,0);worldPoses();
  c=10;started=true;running=true;equip(-1);showMsg('Day 1 · press A or X to draw your knife');snd.buy()}
 function showOver(){PLC.on=false;GHOST.visible=false;openMenu('over')}
@@ -204,7 +200,8 @@ gtStep(dt,HEADW,HANDW);worldPoses();
 for(let i=0;i<2;i++){const h=IN.hand[i],g=HG[i];g.position.copy(GT.last[i]);g.quaternion.copy(HANDQ[i]);g.visible=h.ok||SIM.on;
  const hd=hold===i?1:0;poseHand(i,{mid:.16+.84*h.grip,idx:h.tt?.18+.82*h.trig:-.8,th:h.th?1:0,fist:hd},dt)}
 // grip: door handles (inside and out), the generator's pull-cord, bodies
-for(let i=0;i<2;i++){const h=IN.hand[i];if(started&&!over&&h.ok&&h.grip>.6&&GPREV[i]<=.6)gripAct(i);GPREV[i]=h.grip}
+for(let i=0;i<2;i++){const h=IN.hand[i];if(started&&!over&&h.ok&&h.grip>.6&&GPREV[i]<=.6)grabAt(i);GPREV[i]=h.grip}
+holdStep(dt);doorStep(dt);
 for(let i=0;i<2;i++){const now=GT.col[i],was=i?was1:was0;if(now&&!was){const v=Math.min(1,GT.avg.length()/4);buzz(i,.15+.5*v,25);if(running&&rnd()<.8)(insF>.5?snd.wood:snd.hand)(v)}}
 P.x=HEADW.x;P.z=HEADW.z;
 menuStep();placeStep();sensors(dt);
@@ -236,7 +233,6 @@ if(armed){bladeW(_bb,_bt);if(!bInit){_lb.copy(_bb);_lt.copy(_bt);bInit=true}
  for(const e of [...E]){const dx=e.x-_bt.x,dz=e.z-_bt.z;if(dx*dx+dz*dz>10){e.bin=0;continue}
   const h=bladeIn(e,_bb,_bt)||bladeIn(e,_m0,_m1)||bladeIn(e,_lt,_bt),was=e.bin;e.bin=h?1:0;if(!h||was||e.hc>0)continue;
   const k=cl(sp/4,.6,1.25)*(h===2?1.5:1);e.hc=.45;hit(e,Math.round(WD[wi].dmg*k*10)/10,_tv.x,_tv.z);buzz(hold,.35+.45*cl(sp/6,0,1),h===2?70:45)}}
- if(sp>1.2&&running&&!over&&isN)for(let k=0;k<KSP.length;k++){const q=KSP[k];_pv.copy(_bt).sub(q.c);if(Math.abs(_pv.dot(q.out))<.15&&Math.abs(_pv.dot(q.side))<q.w/2+.05&&_pv.y<q.h/2+.05&&_bt.y>hy+.45&&Math.abs(_tv.dot(q.out))>.5*_tv.length()){pickSpot(k);break}}
  _lb.copy(_bb);_lt.copy(_bt)}else bInit=false;
 // wrist shop: tap a button with the right hand's blade tip, or its bare index fingertip (only while you're looking at your watch)
 wHot=-1;if(WRP.visible&&HANDS[1]&&HG[1].visible){const tip=hold===1&&armed?_bt:fingerTip(1,_ft);WR.m.updateMatrixWorld();_wn.set(0,0,1).transformDirection(WR.m.matrixWorld);WR.m.getWorldPosition(_wa);
