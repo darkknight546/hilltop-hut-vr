@@ -106,3 +106,10 @@ g.was[0]=col[0];g.was[1]=col[1];g.lastRig.copy(RIG.position);if(g.grounded)g.air
 const _q1=new THREE.Quaternion(),_ya=new V3(0,1,0);
 function rigTurn(a,head){_q1.setFromAxisAngle(_ya,a);_g1.copy(RIG.position).sub(head).applyQuaternion(_q1);RIG.position.copy(head).add(_g1);RIG.quaternion.premultiply(_q1);
 for(let i=0;i<2;i++)GT.last[i].sub(head).applyQuaternion(_q1).add(head);GT.vel.applyQuaternion(_q1);GT.lastRig.copy(RIG.position)}
+// moving / breakable parts: the door blocks you only while shut, window glass only until it's smashed
+let DOORA=0;// door swing angle (0 shut .. 1.6 open)
+function physYard(){
+ phAdd((x,y,z)=>DOORA<.3?sdBox(x+.01,y-(hy+1.03),z-2.35,.6,1.03,.05):9,-.7,2.2,.7,2.5);
+ for(const g of GLASS){const X=g.axis==='x';phAdd((x,y,z)=>g.ok?sdBox(x-g.c.x,y-g.c.y,z-g.c.z,X?g.w/2:.03,g.h/2,X?.03:g.w/2):9,g.c.x-1,g.c.z-1,g.c.x+1,g.c.z+1)}
+ const gp=GEN.p;phAdd((x,y,z)=>sdBox(x-gp.x,y-(gp.y+.35),z-gp.z,.48,.36,.3),gp.x-.6,gp.z-.4,gp.x+.6,gp.z+.4);
+ const dp=DUMP.p;phAdd((x,y,z)=>sdBox(x-dp.x,y-(dp.y+.53),z-dp.z,1.0,.53,.66),dp.x-1.1,dp.z-.8,dp.x+1.1,dp.z+.8)}

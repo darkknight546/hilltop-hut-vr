@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Cabin Fever</title>
-<meta name="description" content="Cabin Fever: a retro PS1-style VR horror survival game for Meta Quest. Defend a log cabin from goblins, orcs and wraiths each night with Gorilla Tag style arm movement, real blade swings, building and warning sensors.">
+<meta name="description" content="Cabin Fever: a retro PS1-style VR horror game for Meta Quest. Something knocks on your cabin every night.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
@@ -13,17 +13,20 @@ ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width
 #st{margin-top:16px;font-size:15px;opacity:.85}
 #vr{display:none;margin-top:12px;font:700 22px system-ui,sans-serif;padding:16px 40px;border-radius:14px;border:0;background:#8a120c;color:#f4e6dc;cursor:pointer}
 #vr:active{transform:scale(.97)}
+.cr{font-size:12px;opacity:.55;margin-top:12px}
 </style></head><body>
 <div id="ov"><div>
 <h1>CABIN FEVER</h1>
-<p>Each night goblins, orcs and wraiths come for your cabin in the woods. You start with a rusty kitchen knife.</p>
+<p>Every night something knocks on the cabin's windows and door. Stab the one it's knocking on with your rusty knife and it bursts in to fight you. Guess wrong twice and it cuts your generator.</p>
 <ul>
 <li><b>Move like Gorilla Tag:</b> push off the ground, walls, rocks and trees with your hands.</li>
 <li><b>A / X:</b> draw or put away your knife (in that hand). Swing it for real.</li>
+<li><b>Grip:</b> open and close the door, yank the generator's pull cord, grab and drag bodies to the dumpster.</li>
 <li><b>B:</b> build menu. Point and pull the trigger to choose; pull the trigger twice to place.</li>
-<li><b>Grip, trigger and thumb</b> move your fingers. <b>Right stick:</b> turn.</li>
-<li><b>Left wrist:</b> health, gold, shop and sensor warnings.</li>
+<li><b>Right stick:</b> turn. <b>Left wrist:</b> health, sanity, money, power and warnings.</li>
+<li>Staying outside at night eats at your mind. Don't let the meter fill.</li>
 </ul>
+<p class="cr">Inspired by the PS1-style horror games of Puppet Combo. A fan tribute, not made by or affiliated with Puppet Combo.</p>
 <p id="st">Loading…</p>
 <button id="vr">Enter VR</button>
 </div></div>
@@ -34,6 +37,7 @@ ul{text-align:left;line-height:1.55;margin:12px auto;padding-left:22px;max-width
 <script src="g3.js"></script>
 <script src="phys.js"></script>
 <script src="vr.js"></script>
+<script src="horror.js"></script>
 <script src="post.js"></script>
 <script src="g4.js"></script>
 </body></html>

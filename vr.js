@@ -25,9 +25,9 @@ function worldPoses(){RIG.updateMatrixWorld();HEADW.copy(IN.hp).applyMatrix4(RIG
 for(let i=0;i<2;i++){const h=IN.hand[i];HANDW[i].copy(h.p).applyMatrix4(RIG.matrixWorld);HANDQ[i].copy(RIG.quaternion).multiply(h.q);
  RAYO[i].copy(h.rp).applyMatrix4(RIG.matrixWorld);RAYD[i].set(0,0,-1).applyQuaternion(RIG.quaternion).applyQuaternion(h.rq)}}
 function buzz(i,v,ms){try{const s=XRS.src[i],h=s&&s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(Math.min(1,v),ms)}catch(e){}}
-const vsnd={draw:()=>{nz(2600,6200,3,.06,.2,'bandpass');tn(1900,2700,.02,.14)},sheath:()=>nz(5200,1600,2.5,.05,.2,'bandpass'),
- click:()=>tn(1200,900,.05,.05,'square'),place:()=>{tn(180,120,.12,.12);nz(900,300,1,.12,.08,'lowpass')},
- beep:p=>{tn(820,820,.07,.11,'square',p);tn(820,820,.07,.11,'square',p,.22)}};
+const vsnd={draw:()=>{nz(1700,3600,4,.13,.32,'bandpass');nz(5200,2200,2,.04,.15,'highpass')},sheath:()=>nz(3000,1100,3,.08,.22,'bandpass'),
+ click:()=>{tn(150,90,.14,.07,'square');nz(3800,2600,2,.03,.04)},place:()=>{tn(110,60,.3,.15);nz(500,150,1,.3,.12,'lowpass')},
+ beep:p=>{tn(760,760,.07,.12,'square',p);tn(760,760,.07,.12,'square',p,.22)}};
 
 // ================= floating panels (canvas textures)
 function panel(w,h,pw,ph){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const tx=new THREE.CanvasTexture(cv);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=4;
@@ -38,35 +38,40 @@ const FNT='system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
 const TCV=document.createElement('canvas');TCV.width=320;TCV.height=60;
 function pixText(x,text,cx,cy,sc,col,px){const t=TCV.getContext('2d');t.clearRect(0,0,320,60);let fs=px||40;const ff=()=>{t.font='bold '+fs+'px Georgia,"Times New Roman",serif'};ff();while(t.measureText(text).width>300&&fs>12){fs-=2;ff()}t.textAlign='center';t.textBaseline='middle';
  t.fillStyle='#000';t.fillText(text,162,32);t.fillStyle=col;t.fillText(text,160,30);x.imageSmoothingEnabled=false;x.drawImage(TCV,cx-160*sc,cy-30*sc,320*sc,60*sc);x.imageSmoothingEnabled=true}
-// ---- wrist panel on the back of the left wrist (like a watch): health, hut, gold, time, sensor warnings, shop
+// ---- wrist panel on the back of the left wrist (like a watch): health, sanity, money, power, time, sensor warnings, shop
 const WR=panel(512,400,.112,.0875);HANDL.add(WR.m);WR.m.visible=false;// placement only: a sharp copy draws in the UI pass
 const WRP=new THREE.Mesh(WR.m.geometry,WR.m.material);WRP.matrixAutoUpdate=false;WRP.renderOrder=20;WRP.frustumCulled=false;SUI.add(WRP);
 {const wr=new V3(-.031,.0645,.0723),F=new V3(-.139,.4185,.8975).normalize(),n=new V3(-1,0,0);n.addScaledVector(F,-n.dot(F)).normalize();
 const rt=F.clone().negate();rt.addScaledVector(n,-rt.dot(n)).normalize();const up=new V3().crossVectors(n,rt);
 WR.m.position.copy(wr).addScaledVector(F,.012).addScaledVector(n,.042);WR.m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt,up,n))}
-const WBT=[{x:20,y:262,w:150,h:118,l:'Repair hut',c:20,i:1},{x:181,y:262,w:150,h:118,l:'',c:0,i:2},{x:342,y:262,w:150,h:118,l:'Bandage',c:15,i:3}];let wKey='',wHot=-1,wFlash=0,wFI=-1;
+const WBT=[{x:20,y:286,w:472,h:96,l:'Bandage · heal',c:15,i:3}];let wKey='',wHot=-1,wFlash=0,wFI=-1;
 const ALARM={on:false,ang:0};
-function drawWrist(){const n=WD[wi+1],tm=isN?'Night '+night+' · dawn '+Math.max(0,Math.ceil(DAY+NIGHT-c))+'s':(started?'Day · dusk '+Math.max(0,Math.ceil(DAY-c))+'s':'Ready'),
-fl=ALARM.on?((tcur*3)%1<.6?1:2):0,k=[tm,Math.round(hutS.hp),Math.round(P.hp),gold,wi,hold,wHot,wFlash>0?wFI:-1,fl,fl?Math.round(ALARM.ang/.39):0].join('|');if(k===wKey)return;wKey=k;const x=WR.cx;x.clearRect(0,0,512,400);
-rr(x,4,4,504,392,26);x.fillStyle='rgba(18,14,11,.86)';x.fill();x.lineWidth=3;x.strokeStyle=fl?'rgba(255,60,40,.8)':'rgba(255,220,170,.35)';x.stroke();
-x.fillStyle='#fff';x.font='600 34px '+FNT;x.textBaseline='middle';
+function drawWrist(){const tm=isN?'Night '+night+' · dawn '+Math.max(0,Math.ceil(DAY+NIGHT-c))+'s':(started?'Day · dusk '+Math.max(0,Math.ceil(DAY-c))+'s':'Ready'),
+fl=ALARM.on?((tcur*3)%1<.6?1:2):0,ki=KN.st==='knock'?KN.tries:-1,k=[tm,Math.round(INS),Math.round(P.hp),money,hold,wHot,wFlash>0?wFI:-1,fl,fl?Math.round(ALARM.ang/.39):0,GEN.on,ki].join('|');if(k===wKey)return;wKey=k;const x=WR.cx;x.clearRect(0,0,512,400);
+rr(x,4,4,504,392,26);x.fillStyle='rgba(14,11,9,.88)';x.fill();x.lineWidth=3;x.strokeStyle=fl?'rgba(255,60,40,.8)':'rgba(200,170,140,.3)';x.stroke();
+x.fillStyle='#e8dccc';x.font='600 32px '+FNT;x.textBaseline='middle';
 if(fl){// sensor warning: flashing red triangle + which way the sensor is
  rr(x,10,10,492,68,20);x.fillStyle=fl===1?'rgba(170,16,10,.95)':'rgba(70,8,6,.95)';x.fill();
  x.beginPath();x.moveTo(52,20);x.lineTo(84,70);x.lineTo(20,70);x.closePath();x.fillStyle=fl===1?'#ffd23a':'#a07020';x.fill();x.fillStyle='#200';x.font='900 34px '+FNT;x.textAlign='center';x.fillText('!',52,52);
  x.textAlign='left';x.fillStyle='#fff';x.font='800 32px '+FNT;x.fillText('MOTION',100,44);
  x.save();x.translate(440,44);x.rotate(ALARM.ang);x.beginPath();x.moveTo(0,-26);x.lineTo(18,10);x.lineTo(5,6);x.lineTo(5,24);x.lineTo(-5,24);x.lineTo(-5,6);x.lineTo(-18,10);x.closePath();x.fillStyle='#fff';x.fill();x.restore()}
-else{x.fillText((isN?'🌙 ':'☀ ')+tm,24,44);x.textAlign='right';x.fillText('💰 '+gold,490,44);x.textAlign='left'}
-const bar=(y,l,v,col)=>{x.font='500 26px '+FNT;x.fillStyle='#ddd';x.fillText(l,24,y);rr(x,140,y-13,346,26,13);x.fillStyle='rgba(255,255,255,.12)';x.fill();if(v>0){rr(x,140,y-13,346*Math.min(1,v/100),26,13);x.fillStyle=col;x.fill()}};
-bar(102,'Hut',hutS.hp/hutS.max*100,'#e0a040');bar(146,'You',P.hp,'#d84a4a');
-x.font='500 25px '+FNT;x.fillStyle='#cdb';x.fillText((hold>=0?'⚔ ':'')+WD[wi].n+(hold<0?' (A / X to draw)':''),24,196);x.fillStyle='rgba(255,255,255,.55)';x.font='400 21px '+FNT;x.fillText('Shop: tap a button with your blade or finger',24,234);
-WBT.forEach((b,j)=>{const cost=j===1?(n?n.cost:0):b.c,ok=j===1?!!n&&gold>=n.cost:gold>=b.c,lab=j===1?(n?n.n.split(' ').slice(-1)[0]:'Maxed'):b.l;rr(x,b.x,b.y,b.w,b.h,16);
-x.fillStyle=wFlash>0&&wFI===j?'#f3c060':j===wHot?(ok?'rgba(224,160,64,.55)':'rgba(255,255,255,.18)'):ok?'rgba(224,160,64,.28)':'rgba(255,255,255,.08)';x.fill();
-x.textAlign='center';x.fillStyle=ok?'#fff':'rgba(255,255,255,.45)';x.font='600 25px '+FNT;x.fillText(j===1?'Upgrade':lab,b.x+b.w/2,b.y+38);x.font='500 22px '+FNT;x.fillText(j===1?(n?lab+' '+cost+'g':'Maxed'):cost+'g',b.x+b.w/2,b.y+78);x.textAlign='left'});
+else{x.fillText((isN?'🌙 ':'☀ ')+tm,24,44);x.textAlign='right';x.fillStyle='#9fd07a';x.fillText('$'+money,490,44);x.textAlign='left'}
+const bar=(y,l,v,col)=>{x.font='500 25px '+FNT;x.fillStyle='#ccc';x.fillText(l,24,y);rr(x,150,y-13,336,26,13);x.fillStyle='rgba(255,255,255,.1)';x.fill();if(v>0){rr(x,150,y-13,336*Math.min(1,v/100),26,13);x.fillStyle=col;x.fill()}};
+bar(100,'Health',P.hp,'#c83a3a');bar(142,'Sanity',INS,INS>75?'#c03ad8':'#7a3aa8');
+x.font='600 24px '+FNT;x.fillStyle=GEN.on?'#b8d890':'#ff6a4a';x.fillText(GEN.on?'⚡ Power on':'⚡ POWER OUT · fix the generator',24,186);
+x.fillStyle=ki>=0?'#ffb070':'rgba(255,255,255,.5)';x.font='500 23px '+FNT;x.fillText(ki>=0?'Knocking… stab the right door or window · tries: '+ki:(hold>=0?'⚔ Rusty kitchen knife':'Knife put away · A / X to draw it'),24,226);
+x.fillStyle='rgba(255,255,255,.45)';x.font='400 20px '+FNT;x.fillText('Shop: tap with your blade tip or finger',24,262);
+WBT.forEach((b,j)=>{const ok=money>=b.c;rr(x,b.x,b.y,b.w,b.h,16);x.fillStyle=wFlash>0&&wFI===j?'#c89050':j===wHot?(ok?'rgba(200,120,60,.55)':'rgba(255,255,255,.18)'):ok?'rgba(180,90,50,.3)':'rgba(255,255,255,.08)';x.fill();
+x.textAlign='center';x.fillStyle=ok?'#fff':'rgba(255,255,255,.45)';x.font='600 30px '+FNT;x.fillText(b.l+'  $'+b.c,b.x+b.w/2,b.y+b.h/2+2);x.textAlign='left'});
 WR.tx.needsUpdate=true}
 // ---- message banner that floats in front of you
 const MSG=panel(1024,200,1.3,.254);SUI.add(MSG.m);MSG.m.material.depthTest=false;let msgT=0;const _mv=new V3();
-function showMsg(t){const x=MSG.cx;x.clearRect(0,0,1024,200);x.font='700 58px '+FNT;const w=Math.min(1000,x.measureText(t).width+80);rr(x,512-w/2,40,w,120,40);x.fillStyle='rgba(10,8,6,.62)';x.fill();
-x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,512,102);MSG.tx.needsUpdate=true;msgT=3.6;placeFront(MSG.m,1.7,-.12,true)}
+function splitMsg(t){let b=-1,bd=1e9,sp=3;for(let i=t.indexOf(' · ');i>=0;i=t.indexOf(' · ',i+1)){const d=Math.abs(i-t.length/2);if(d<bd){bd=d;b=i}}
+ if(b<0){sp=1;for(let i=t.indexOf(' ');i>=0;i=t.indexOf(' ',i+1)){const d=Math.abs(i-t.length/2);if(d<bd){bd=d;b=i}}}return b<0?[t]:[t.slice(0,b),t.slice(b+sp)]}
+function showMsg(t){const x=MSG.cx;x.clearRect(0,0,1024,200);let fs=58,L=[t];x.font='700 58px '+FNT;if(x.measureText(t).width>900){L=splitMsg(t);fs=50}
+ x.font='700 '+fs+'px '+FNT;let mw=Math.max(...L.map(s=>x.measureText(s).width));if(mw>920){fs=Math.floor(fs*920/mw);x.font='700 '+fs+'px '+FNT;mw=Math.max(...L.map(s=>x.measureText(s).width))}
+ const w=Math.min(1010,mw+80),h=L.length>1?176:120;rr(x,512-w/2,100-h/2,w,h,40);x.fillStyle='rgba(10,8,6,.62)';x.fill();
+ x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';L.forEach((s,i)=>x.fillText(s,512,L.length>1?102+(i-.5)*fs*1.2:102));MSG.tx.needsUpdate=true;msgT=3.6;placeFront(MSG.m,1.7,-.12,true)}
 function placeFront(m,dist,dy,snap){_mv.set(0,0,-1).applyQuaternion(HEADQ);_mv.y=0;if(_mv.lengthSq()<1e-6)_mv.set(0,0,-1);_mv.normalize();const tx=HEADW.x+_mv.x*dist,tz=HEADW.z+_mv.z*dist,ty=HEADW.y+dy;
 if(snap)m.position.set(tx,ty,tz);else{m.position.x+=(tx-m.position.x)*.04;m.position.y+=(ty-m.position.y)*.04;m.position.z+=(tz-m.position.z)*.04}m.lookAt(HEADW.x,m.position.y,HEADW.z)}
 // red flash around your head when hurt
@@ -85,18 +90,19 @@ function openMenu(kind){menu={kind,btn:[],hov:-1,press:[null,null]};mKey='';mScr
 function closeMenu(){menu=null;MENU.m.visible=false}
 function scrollList(d){mScroll=cl(mScroll+d,0,Math.max(0,BITEMS.length*LIST.ih-LIST.h))}
 function btnRect(b){return b.list==null?b:{x:LIST.x,y:LIST.y+b.list*LIST.ih-mScroll,w:LIST.w-16,h:LIST.ih-14}}
-function drawMenu(){if(!menu)return;const k=[menu.kind,menu.hov,Math.round(mScroll),gold,kills,night].join('|');if(k===mKey)return;mKey=k;const x=MENU.cx;x.clearRect(0,0,1024,800);
+function drawMenu(){if(!menu)return;const k=[menu.kind,menu.hov,Math.round(mScroll),money,bodies,night].join('|');if(k===mKey)return;mKey=k;const x=MENU.cx;x.clearRect(0,0,1024,800);
  rr(x,8,8,1008,784,24);x.fillStyle='rgba(7,5,4,.92)';x.fill();x.lineWidth=5;x.strokeStyle='rgba(140,18,12,.7)';x.stroke();
  x.textAlign='center';x.textBaseline='middle';
- if(menu.kind==='main'){pixText(x,'CABIN FEVER',512,250,3,'#b3140d',44);x.fillStyle='rgba(220,200,180,.5)';x.font='400 30px '+FNT;x.fillText('Point at PLAY and pull the trigger',512,700)}
- if(menu.kind==='over'){pixText(x,'THE CABIN FELL',512,160,2.7,'#b3140d',40);x.fillStyle='rgba(235,220,200,.85)';x.font='400 38px '+FNT;
-  x.fillText('You survived '+Math.max(0,night-(isN?1:0))+' full night(s)',512,330);x.fillText('and killed '+kills+' creatures.',512,390)}
- if(menu.kind==='build'){pixText(x,'BUILD',300,120,2.2,'#c9b8a0',40);x.fillStyle='#f0c060';x.font='600 40px '+FNT;x.textAlign='right';x.fillText('💰 '+gold,960,120);x.textAlign='center';
+ if(menu.kind==='main'){pixText(x,'CABIN FEVER',512,240,3,'#b3140d',44);x.fillStyle='rgba(220,200,180,.5)';x.font='400 28px '+FNT;x.fillText('Point at PLAY and pull the trigger',512,650);
+  x.fillStyle='rgba(200,180,165,.42)';x.font='400 21px '+FNT;x.fillText('Inspired by the PS1-style horror games of Puppet Combo.',512,712);x.fillText('A fan tribute · not made by or affiliated with Puppet Combo.',512,742)}
+ if(menu.kind==='over'){pixText(x,overWhy||'YOU DIED',512,160,2.7,'#b3140d',40);x.fillStyle='rgba(235,220,200,.85)';x.font='400 38px '+FNT;
+  x.fillText('You survived '+Math.max(0,night-(isN?1:0))+' full night(s)',512,330);x.fillText('and dumped '+bodies+' bodies.',512,390)}
+ if(menu.kind==='build'){pixText(x,'BUILD',300,120,2.2,'#c9b8a0',40);x.fillStyle='#f0c060';x.font='600 40px '+FNT;x.textAlign='right';x.fillText('$'+money,960,120);x.textAlign='center';
   x.save();x.beginPath();x.rect(LIST.x-4,LIST.y-4,LIST.w+8,LIST.h+8);x.clip();
-  BITEMS.forEach((it,j)=>{const b=btnRect(menu.btn[2+j]),hv=menu.hov===2+j,ok=gold>=it.cost;rr(x,b.x,b.y,b.w,b.h,18);x.fillStyle=hv?'rgba(150,30,20,.55)':'rgba(255,255,255,.07)';x.fill();
+  BITEMS.forEach((it,j)=>{const b=btnRect(menu.btn[2+j]),hv=menu.hov===2+j,ok=money>=it.cost;rr(x,b.x,b.y,b.w,b.h,18);x.fillStyle=hv?'rgba(150,30,20,.55)':'rgba(255,255,255,.07)';x.fill();
    x.strokeStyle=hv?'rgba(255,120,90,.8)':'rgba(255,255,255,.15)';x.lineWidth=3;x.stroke();
    x.save();x.translate(b.x+70,b.y+b.h/2);x.fillStyle='#4a3a2a';x.fillRect(-6,-10,12,52);x.fillStyle='#6a5a50';x.fillRect(-22,-30,44,24);x.fillStyle=(tcur*2)%1<.5?'#e02010':'#5a0a06';x.beginPath();x.arc(0,-30,14,Math.PI,0);x.fill();x.restore();
-   x.textAlign='left';x.fillStyle=ok?'#fff':'rgba(255,255,255,.5)';x.font='700 38px '+FNT;x.fillText(it.n,b.x+140,b.y+42);x.fillStyle=ok?'#f0c060':'#a07050';x.textAlign='right';x.fillText(it.cost+'g',b.x+b.w-24,b.y+42);
+   x.textAlign='left';x.fillStyle=ok?'#fff':'rgba(255,255,255,.5)';x.font='700 38px '+FNT;x.fillText(it.n,b.x+140,b.y+42);x.fillStyle=ok?'#f0c060':'#a07050';x.textAlign='right';x.fillText('$'+it.cost,b.x+b.w-24,b.y+42);
    x.textAlign='left';x.fillStyle='rgba(255,255,255,.62)';x.font='400 27px '+FNT;it.d.forEach((l,i)=>x.fillText(l,b.x+140,b.y+88+i*32))});
   x.restore();x.textAlign='center';x.fillStyle='rgba(220,200,180,.55)';x.font='400 27px '+FNT;x.fillText('Trigger: choose · hold trigger and drag: scroll · B: close',470,748)}
  menu.btn.forEach((b,j)=>{if(b.list!=null)return;const hv=menu.hov===j;rr(x,b.x,b.y,b.w,b.h,b.h>100?26:14);x.fillStyle=hv?'rgba(175,28,18,.9)':'rgba(90,14,10,.75)';x.fill();x.lineWidth=4;x.strokeStyle=hv?'#ffb090':'rgba(255,160,130,.4)';x.stroke();
@@ -144,7 +150,7 @@ const mGhost=new THREE.MeshBasicMaterial({color:0x60ff70,transparent:true,opacit
 const GHOST=new THREE.Group();for(const g of SGEO)GHOST.add(new THREE.Mesh(g,mGhost));
 const SRANGE=6,RINGM=new THREE.Mesh(new THREE.RingGeometry(SRANGE-.06,SRANGE,48),new THREE.MeshBasicMaterial({color:0x60ff70,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide,fog:false,toneMapped:false}));
 RINGM.rotation.x=-Math.PI/2;RINGM.position.y=.04;GHOST.add(RINGM);GHOST.visible=false;S.add(GHOST);
-function pickItem(it){if(gold<it.cost){showMsg('Need '+it.cost+' gold');return}closeMenu();PLC.on=true;PLC.it=it;PLC.last=-9;showMsg('Aim, then pull the trigger twice to place')}
+function pickItem(it){if(money<it.cost){showMsg('Need $'+it.cost);return}closeMenu();PLC.on=true;PLC.it=it;PLC.last=-9;showMsg('Aim, then pull the trigger twice to place')}
 function buildToggle(){if(menu&&menu.kind==='build'){closeMenu();return}if(PLC.on){PLC.on=false;GHOST.visible=false;showMsg('Building closed');return}if(menu)return;openMenu('build')}
 // sphere-trace the pointer ray into the world (terrain, cabin, rocks, trees...)
 function worldRay(o,d,maxD,out){let t=0;for(let k=0;k<200&&t<maxD;k++){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t,s=sdW(x,y,z);if(s<.004){out.set(x,y,z);return t}t+=Math.max(s*.9,.008)}return -1}
@@ -155,17 +161,17 @@ function placeStep(){GHOST.visible=false;if(!PLC.on)return;let i=PLC.hand;if(!IN
  nW(PLC.p,_pn);let ok=_pn.y>.7&&Math.hypot(PLC.p.x-HEADW.x,PLC.p.z-HEADW.z)<9;for(const s of SEN)if(Math.hypot(s.x-PLC.p.x,s.z-PLC.p.z)<.5)ok=false;
  PLC.ok=ok;mGhost.color.setHex(ok?0x60ff70:0xff4030);RINGM.material.color.setHex(ok?0x60ff70:0xff4030);GHOST.visible=true;GHOST.position.copy(PLC.p);GHOST.rotation.y=Math.atan2(HEADW.x-PLC.p.x,HEADW.z-PLC.p.z);
  if(h.trig>.75&&h.pt<=.75){if(tcur-PLC.last<.45){PLC.last=-9;placeIt()}else{PLC.last=tcur;buzz(i,.25,15)}}}
-function placeIt(){const it=PLC.it;if(!PLC.ok){showMsg("Can't place it there");return}if(gold<it.cost){showMsg('Need '+it.cost+' gold');PLC.on=false;return}
- gold-=it.cost;addSensor(PLC.p.x,PLC.p.y,PLC.p.z,GHOST.rotation.y);vsnd.place();buzz(PLC.hand,.6,50);showMsg(gold>=it.cost?'Sensor placed · B when you are done':'Sensor placed')}
+function placeIt(){const it=PLC.it;if(!PLC.ok){showMsg("Can't place it there");return}if(money<it.cost){showMsg('Need $'+it.cost);PLC.on=false;return}
+ money-=it.cost;addSensor(PLC.p.x,PLC.p.y,PLC.p.z,GHOST.rotation.y);vsnd.place();buzz(PLC.hand,.6,50);showMsg(money>=it.cost?'Sensor placed · B when you are done':'Sensor placed')}
 function addSensor(x,y,z,ry){const o=mkSensor();o.g.position.set(x,y-.02,z);o.g.rotation.y=ry;S.add(o.g);
  const f=(px,py,pz)=>sdBox(px-x,py-(y+.3),pz-z,.04,.32,.04);phAdd(f,x-.1,z-.1,x+.1,z+.1);SEN.push({x,y,z,o,f,alarm:0,ae:null,inside:new Set()})}
 function clearSensors(){for(const s of SEN){S.remove(s.o.g);for(const a of PH.grid.values()){const k=a.indexOf(s.f);if(k>=0)a.splice(k,1)}}SEN.length=0;ALARM.on=false;SLIGHT.intensity=0}
 // a creature walking into range sets a sensor off for 3 seconds (or until that creature is dead)
 const _sv=new V3();
 function sensors(dt){let best=null,bd=1e9;ALARM.on=false;
- for(const s of SEN){for(const e of s.inside)if(!E.includes(e))s.inside.delete(e);
-  if(running&&!over)for(const e of E){const inR=(e.x-s.x)**2+(e.z-s.z)**2<SRANGE*SRANGE;if(inR&&!s.inside.has(e)){s.inside.add(e);s.alarm=3;s.ae=e;vsnd.beep({x:s.x,z:s.z,y:s.y+.6});buzz(0,.55,70)}else if(!inR)s.inside.delete(e)}
-  if(s.alarm>0){s.alarm-=dt;if(s.ae&&!E.includes(s.ae))s.alarm=0}if(s.alarm<=0){s.alarm=0;s.ae=null}
+ for(const s of SEN){const HO=hostiles();for(const e of s.inside)if(!HO.includes(e))s.inside.delete(e);
+  if(running&&!over)for(const e of hostiles()){const inR=(e.x-s.x)**2+(e.z-s.z)**2<SRANGE*SRANGE;if(inR&&!s.inside.has(e)){s.inside.add(e);s.alarm=3;s.ae=e;vsnd.beep({x:s.x,z:s.z,y:s.y+.6});buzz(0,.55,70)}else if(!inR)s.inside.delete(e)}
+  if(s.alarm>0){s.alarm-=dt;if(s.ae&&!HO.includes(s.ae))s.alarm=0}if(s.alarm<=0){s.alarm=0;s.ae=null}
   const on=s.alarm>0&&(tcur*2.5)%1<.55;s.o.l.material=on?mLensOn:mLensOff;s.o.sp.visible=on;
   if(s.alarm>0){ALARM.on=true;const d=Math.hypot(s.x-HEADW.x,s.z-HEADW.z);if(d<bd){bd=d;best=s}}}
  if(best){SLIGHT.position.set(best.x,best.y+.6,best.z);SLIGHT.intensity=(tcur*2.5)%1<.55?1.1:0;
@@ -174,6 +180,11 @@ function sensors(dt){let best=null,bd=1e9;ALARM.on=false;
 // ================= per-frame player update (movement, hands, turning, equip, menus, building)
 let curNi=0;const HGT={h:.6,armed:true};try{const v=+localStorage.hh_h2;if(v>=.35&&v<=1.3)HGT.h=v}catch(e){}
 const setChest=()=>{GT.CHEST=Math.min(.42,HGT.h*.5)};setChest();
+const GPREV=[0,0],_dh=new V3();
+function gripAct(i){const hp=HG[i].position;DOOR.updateMatrixWorld(true);
+ for(const z of[.08,-.07]){_dh.set(1,1,z).applyMatrix4(DOOR.matrixWorld);if(_dh.distanceTo(hp)<.24){doorTarget=doorTarget>.8?0:1.6;doorFast=0;snd.creak({x:_dh.x,z:_dh.z,y:_dh.y});buzz(i,.4,40);return}}
+ if(hp.distanceTo(GEN.hl)<.24){genPull(i);buzz(i,.3,30);return}
+ grabBody(i)}
 function startGame(){closeMenu();GT.floorOff=cl(IN.hp.y-HGT.h,0,1.6);RIG.position.set(0,H(0,9.6)-GT.floorOff,9.6);GT.init=false;GT.vel.set(0,0,0);worldPoses();
  c=10;started=true;running=true;equip(-1);showMsg('Day 1 · press A or X to draw your knife');snd.buy()}
 function showOver(){PLC.on=false;GHOST.visible=false;openMenu('over')}
@@ -192,6 +203,8 @@ gtStep(dt,HEADW,HANDW);worldPoses();
 // visible hands sit where the hands stopped against surfaces; fingers follow grip / trigger / thumb
 for(let i=0;i<2;i++){const h=IN.hand[i],g=HG[i];g.position.copy(GT.last[i]);g.quaternion.copy(HANDQ[i]);g.visible=h.ok||SIM.on;
  const hd=hold===i?1:0;poseHand(i,{mid:.16+.84*h.grip,idx:h.tt?.18+.82*h.trig:-.8,th:h.th?1:0,fist:hd},dt)}
+// grip: door handles (inside and out), the generator's pull-cord, bodies
+for(let i=0;i<2;i++){const h=IN.hand[i];if(started&&!over&&h.ok&&h.grip>.6&&GPREV[i]<=.6)gripAct(i);GPREV[i]=h.grip}
 for(let i=0;i<2;i++){const now=GT.col[i],was=i?was1:was0;if(now&&!was){const v=Math.min(1,GT.avg.length()/4);buzz(i,.15+.5*v,25);if(running&&rnd()<.8)(insF>.5?snd.wood:snd.hand)(v)}}
 P.x=HEADW.x;P.z=HEADW.z;
 menuStep();placeStep();sensors(dt);
@@ -201,8 +214,8 @@ function syncUI(){HANDL.updateMatrixWorld(true);WRP.matrix.copy(WR.m.matrixWorld
 
 // ================= real blade combat: the blade of whichever hand holds it sweeps through creatures' bodies
 const BL=[{z0:.03,L:.2},{z0:.045,L:.5},{z0:.045,L:.8},{z0:.045,L:.86}];
-const _bb=new V3(),_bt=new V3(),_lb=new V3(),_lt=new V3(),_tv=new V3(),_m0=new V3(),_m1=new V3(),_wa=new V3(),_wb=new V3(),_ft=new V3(),_wn=new V3();let bInit=false;
-const HR_={goblin:[.12,.1,.055],orc:[.21,.13,.085],wraith:[.12,.11,.05]};
+const _pv=new V3(),_bb=new V3(),_bt=new V3(),_lb=new V3(),_lt=new V3(),_tv=new V3(),_m0=new V3(),_m1=new V3(),_wa=new V3(),_wb=new V3(),_ft=new V3(),_wn=new V3();let bInit=false;
+const HR_={ghoul:[.12,.1,.055],pale:[.12,.1,.05]};
 function bladeW(a,b){const z=BL[wi],G=HG[hold];a.set(0,0,-z.z0).applyQuaternion(G.quaternion).add(G.position);b.set(0,0,-(z.z0+z.L)).applyQuaternion(G.quaternion).add(G.position)}
 // squared distance between segments p1q1 and p2q2
 function segD2(p1,q1,p2,q2){const d1x=q1.x-p1.x,d1y=q1.y-p1.y,d1z=q1.z-p1.z,d2x=q2.x-p2.x,d2y=q2.y-p2.y,d2z=q2.z-p2.z,rx=p1.x-p2.x,ry=p1.y-p2.y,rz=p1.z-p2.z;
@@ -223,6 +236,7 @@ if(armed){bladeW(_bb,_bt);if(!bInit){_lb.copy(_bb);_lt.copy(_bt);bInit=true}
  for(const e of [...E]){const dx=e.x-_bt.x,dz=e.z-_bt.z;if(dx*dx+dz*dz>10){e.bin=0;continue}
   const h=bladeIn(e,_bb,_bt)||bladeIn(e,_m0,_m1)||bladeIn(e,_lt,_bt),was=e.bin;e.bin=h?1:0;if(!h||was||e.hc>0)continue;
   const k=cl(sp/4,.6,1.25)*(h===2?1.5:1);e.hc=.45;hit(e,Math.round(WD[wi].dmg*k*10)/10,_tv.x,_tv.z);buzz(hold,.35+.45*cl(sp/6,0,1),h===2?70:45)}}
+ if(sp>1.2&&running&&!over&&isN)for(let k=0;k<KSP.length;k++){const q=KSP[k];_pv.copy(_bt).sub(q.c);if(Math.abs(_pv.dot(q.out))<.15&&Math.abs(_pv.dot(q.side))<q.w/2+.05&&_pv.y<q.h/2+.05&&_bt.y>hy+.45&&Math.abs(_tv.dot(q.out))>.5*_tv.length()){pickSpot(k);break}}
  _lb.copy(_bb);_lt.copy(_bt)}else bInit=false;
 // wrist shop: tap a button with the right hand's blade tip, or its bare index fingertip (only while you're looking at your watch)
 wHot=-1;if(WRP.visible&&HANDS[1]&&HG[1].visible){const tip=hold===1&&armed?_bt:fingerTip(1,_ft);WR.m.updateMatrixWorld();_wn.set(0,0,1).transformDirection(WR.m.matrixWorld);WR.m.getWorldPosition(_wa);
